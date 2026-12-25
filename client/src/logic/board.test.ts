@@ -3,6 +3,7 @@ import type { Shot, ShotDraft, Take } from "../../../shared/types.ts";
 import {
   fillLevel,
   isStale,
+  isStub,
   lengthLabel,
   problemsTitle,
   queueOrder,
@@ -34,8 +35,8 @@ let id = 0;
 const take = (status: Take["status"], createdAt = T0): Take => {
   const base = { id: `t${++id}`, createdAt };
   const started = { startedAt: T0, source: draft };
-  if (status === "queued") return { ...base, status };
-  if (status === "generating") return { ...base, ...started, status };
+  if (status === "queued") return { ...base, mode: "stub", status };
+  if (status === "generating") return { ...base, ...started, mode: "stub", status };
   if (status === "ready") return { ...base, ...started, status, imageUrl: "https://picsum.photos/seed/a/360/640" };
   return { ...base, ...started, status, reason: "Не вийшло" };
 };
@@ -66,6 +67,11 @@ describe("стан шота", () => {
     const ready = take("ready");
     const [shown] = withApprovals([shot(1, [ready])], { s1: ready.id });
     expect(stateOf(shown!)).toBe("approved");
+  });
+  it("зняте затвердження теж видно ще до відповіді сервера", () => {
+    const ready = take("ready");
+    const [shown] = withApprovals([shot(1, [ready], ready)], { s1: null });
+    expect(stateOf(shown!)).toBe("ready");
   });
 });
 
@@ -134,6 +140,13 @@ describe("дубль за старим описом", () => {
     expect(isStale(changed, take("queued"))).toBe(false);
     expect(isStale(changed, take("failed"))).toBe(false);
   });
+});
+
+it("відрізняє заглушку від справжньої картинки", () => {
+  const stub = take("ready");
+  expect(isStub(stub)).toBe(true);
+  expect(isStub({ ...stub, imageUrl: "/api/images/a.jpg" } as Take)).toBe(false);
+  expect(isStub(take("queued"))).toBe(false);
 });
 
 describe("речення вгорі дошки", () => {

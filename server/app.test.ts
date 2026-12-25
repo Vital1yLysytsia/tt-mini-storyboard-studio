@@ -25,7 +25,7 @@ beforeEach(async () => {
   folder = await mkdtemp(path.join(tmpdir(), "board-"));
   store = await Store.open(path.join(folder, "board.json"), characters);
   generation = manualGenerate();
-  const app = createApp(new Studio(store, fakeAi(goodStoryboard(), goodStoryboard()), generation.generate), path.join(folder, "images"));
+  const app = createApp(new Studio(store, fakeAi(goodStoryboard(), goodStoryboard()), { stub: generation.generate, real: generation.generate }), path.join(folder, "images"));
   await new Promise<void>((resolve) => (server = app.listen(0, "127.0.0.1", () => resolve())));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -44,7 +44,6 @@ async function call(method: string, route: string, body?: unknown) {
   });
   return { status: response.status, body: await response.json() };
 }
-/** Успішна дія повертає дошку цілком, невдала – пояснення. */
 const ok = async (...args: Parameters<typeof call>) => {
   const { status, body } = await call(...args);
   expect(status).toBe(200);
@@ -94,6 +93,18 @@ describe("дії Ані", () => {
     expect(await ok("GET", routes.board)).toEqual(store.board);
   });
 
+  it("знімає затвердження, а дублі лишає", async () => {
+    const [shot] = await split();
+    const takeId = (await ok("POST", routes.takes(shot!.id))).shots[0]!.takes[0]!.id;
+    await generation.finish(takeId);
+    await ok("PUT", routes.approved(shot!.id), { takeId });
+    const after = (await ok("DELETE", routes.approved(shot!.id))).shots[0]!;
+    expect([after.approvedTakeId, after.takes.map((take) => take.id)]).toEqual([null, [takeId]]);
+    await ok("DELETE", routes.approved(shot!.id));
+    await refused(409, "GET", routes.photos);
+    await refused(404, "DELETE", routes.approved("немає"));
+  });
+
   it("затверджує всі одразу, а якщо один не готовий, то жодного", async () => {
     await split();
     const { shots } = await ok("POST", routes.generateAll);
@@ -116,15 +127,14 @@ describe("дії Ані", () => {
     await mkdir(path.join(folder, "images"));
     for (const { takeId } of approvals) await generation.finish(takeId, true, imageRoute(`${takeId}.jpg`));
     await ok("PUT", routes.approvedAll, { approvals });
-    // Поки файлів немає, пояснюємо, а не віддаємо архів без частини шотів.
     expect(await refused(502, "GET", routes.photos)).toContain("Не вдалося дістати фото шота");
     for (const { takeId } of approvals) await writeFile(path.join(folder, "images", `${takeId}.jpg`), `картинка ${takeId}`);
 
     const response = await fetch(base + routes.photos);
     expect(response.headers.get("content-type")).toBe("application/zip");
     expect(unzip(Buffer.from(await response.arrayBuffer()))).toEqual([
-      ["Шот 01.jpg", `картинка ${approvals[1]!.takeId}`],
-      ["Шот 03.jpg", `картинка ${approvals[0]!.takeId}`],
+      ["SHOT 01.jpg", `картинка ${approvals[1]!.takeId}`],
+      ["SHOT 03.jpg", `картинка ${approvals[0]!.takeId}`],
     ]);
   });
 

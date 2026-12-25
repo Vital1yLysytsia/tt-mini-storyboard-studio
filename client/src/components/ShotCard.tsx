@@ -8,6 +8,7 @@ import {
   takeMessage,
 } from "../logic/board.ts";
 import { formatNumber } from "../logic/words.ts";
+import { ApprovedMark } from "./ApprovedMark.tsx";
 import { Fill } from "./Fill.tsx";
 import { Icon } from "./Icon.tsx";
 import { Picture } from "./Picture.tsx";
@@ -25,19 +26,18 @@ type Props = {
   onOpen: () => void;
   onChoose: (takeId: string) => void;
   onApprove: (takeId: string) => void;
+  onUnapprove: (takeId: string) => void;
   onGenerate: () => void;
 };
 
 export function ShotCard(props: Props) {
-  const { shot, shown, queue, now, inWork, speaker, error, unsaved, onOpen, onChoose, onApprove, onGenerate } = props;
+  const { shot, shown, queue, now, inWork, speaker, error, unsaved, onOpen, onChoose, onApprove, onUnapprove, onGenerate } = props;
   const state = stateOf(shot);
   const active = activeTake(shot);
   const picture = shown && isReady(shown) ? shown : undefined;
   const message = shown && !isReady(shown) && takeMessage(shown, queue, now, inWork);
-  // Рамка й позначка описують дубль, який на екрані, а не шот загалом.
   const view = !shown ? "new" : shown.id === shot.approvedTakeId ? "approved" : shown.status;
 
-  // Галочка малюється лише у відповідь на натискання, а не щоразу, коли відкривається дошка.
   const [fresh, setFresh] = useState(false);
   const approve = (takeId: string) => {
     setFresh(true);
@@ -112,7 +112,6 @@ export function ShotCard(props: Props) {
           </>
         )}
       </div>
-      {/* Два рядки, у кожного своє місце: після «Затвердити» інша кнопка не має опинитися під пальцем. */}
       <div className="card-actions">
         {ready.length === 0 ? (
           !active && generate
@@ -121,10 +120,7 @@ export function ShotCard(props: Props) {
             <div>
               {picture &&
                 (view === "approved" ? (
-                  <p className="done">
-                    <Icon name="approved" size={18} width={2.2} />
-                    Затверджено
-                  </p>
+                  <ApprovedMark label={`Зняти затвердження, шот ${shot.n}`} onUndo={() => onUnapprove(picture.id)} />
                 ) : (
                   <button className="b b1" onClick={() => approve(picture.id)}>
                     Затвердити

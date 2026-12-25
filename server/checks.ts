@@ -15,7 +15,6 @@ const LooseStoryboard = Storyboard.extend({
 
 const badAnswer = "AI відповів не так, як треба, і скласти список шотів не вдалося. Спробуй ще раз.";
 
-/** Усі перевірки відповіді AI. Повертає одразу всі знайдені помилки. */
 export function checkAnswer(answer: string, scene: string, characters: Character[]): CheckResult {
   let json: unknown;
   try {
@@ -27,7 +26,6 @@ export function checkAnswer(answer: string, scene: string, characters: Character
   const parsed = LooseStoryboard.safeParse(json);
   if (!parsed.success) return { ok: false, issues: parsed.error.issues.map(formIssue) };
 
-  // Нумеруємо самі: порядок у списку і є порядком шотів.
   const shots = parsed.data.shots.map((shot, i) => ({ ...shot, n: i + 1 }));
   const issues = [...shots.flatMap((shot) => checkShot(shot, characters)), ...checkDialogue(shots, scene, characters)];
   if (issues.length > 0) return { ok: false, issues };
@@ -44,7 +42,6 @@ function formIssue(issue: z.core.$ZodIssue): Issue {
   };
 }
 
-/** Правила одного шота. Ті самі для відповіді AI і для правок Ані. */
 export function checkShot(
   shot: Pick<ShotDraft, "n" | "duration" | "characters" | "outfits"> & { line: Line | null },
   characters: Character[],

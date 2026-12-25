@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 
-/** Запускає дії: другий клік по тій самій кнопці нічого не робить, а помилка лишається поруч із нею. */
 export function useActions() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const running = useRef(new Set<string>());

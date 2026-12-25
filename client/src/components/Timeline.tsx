@@ -4,13 +4,11 @@ import { Fill } from "./Fill.tsx";
 
 type Props = { shots: Shot[]; now: number; onOpen: (id: string) => void };
 
-/** Сцена як смужка: ширина – тривалість шота, колір – його стан. */
 export const Timeline = ({ shots, now, onOpen }: Props) => (
   <nav className="timeline" aria-label="Шоти сцени">
     {shots.map((shot) => {
       const state = stateOf(shot);
       const active = activeTake(shot);
-      // Готова картинка вже є, а поруч робиться ще один дубль: колір лишаємо, хід роботи показує лінія внизу.
       const again = active && active.status !== state ? active : undefined;
       const label = [
         `Шот ${shot.n}`,

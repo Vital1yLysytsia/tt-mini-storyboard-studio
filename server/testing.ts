@@ -1,4 +1,3 @@
-// Спільне для тестів: сцена із завдання, правильна відповідь AI та підробки.
 import type { ShotDraft, Storyboard } from "../shared/types.ts";
 import type { Ai, Prompt } from "./ai.ts";
 import type { Generate } from "./generation.ts";
@@ -45,7 +44,6 @@ export const draft = (over: Partial<ShotDraft> = {}): ShotDraft => ({
 const says = (speaker: string, text: string, duration = 6) => draft({ characters: [speaker], line: { speaker, text }, duration });
 const jacket = [{ character: "maya", outfit: "red silk slip dress, Claire's grey jacket over it" }];
 
-/** Дев'ять шотів, усе за правилами. */
 export const goodStoryboard = (): Storyboard => ({
   title: "Rooftop",
   shots: [
@@ -75,7 +73,6 @@ export function fakeAi(...answers: (unknown | Error)[]): Ai & { prompts: Prompt[
   };
 }
 
-/** Генерація, яку тест завершує сам. */
 export function manualGenerate() {
   const started: string[] = [];
   const active = new Map<string, { resolve: (url: string) => void; reject: (error: Error) => void }>();

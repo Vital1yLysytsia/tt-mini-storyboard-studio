@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { Board } from "../../../shared/types.ts";
-import { approveTake, approveTakes, downloadPhotos, generateAll, generateTake, newScene } from "../api.ts";
+import type { Board, PictureMode } from "../../../shared/types.ts";
+import { approveTake, approveTakes, choosePictures, downloadPhotos, generateAll, generateTake, newScene, unapproveTake } from "../api.ts";
 import {
   activeTake,
   lengthLabel,
@@ -10,6 +10,7 @@ import {
   summarize,
   toApprove,
   withApprovals,
+  type Approving,
 } from "../logic/board.ts";
 import { shotsCount } from "../logic/words.ts";
 import { useActions } from "../useActions.ts";
@@ -17,6 +18,7 @@ import type { Send } from "../useBoard.ts";
 import { useDrafts } from "../useDrafts.ts";
 import { Icon } from "./Icon.tsx";
 import { NewSceneDialog } from "./NewSceneDialog.tsx";
+import { PictureSwitch } from "./PictureSwitch.tsx";
 import { ShotCard } from "./ShotCard.tsx";
 import { ShotDialog } from "./ShotDialog.tsx";
 import { Timeline } from "./Timeline.tsx";
@@ -27,7 +29,7 @@ export function BoardScreen({ board, title, live, send }: Props) {
   const { characters } = board;
   const nameOf = (id: string) => characters.find((c) => c.id === id)?.name ?? id;
 
-  const [approving, setApproving] = useState<Record<string, string>>({});
+  const [approving, setApproving] = useState<Approving>({});
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -63,10 +65,21 @@ export function BoardScreen({ board, title, live, send }: Props) {
       }
     });
 
+  const unapprove = (shotId: string, takeId: string) =>
+    run(shotId, "unapprove", async () => {
+      choose(shotId, takeId);
+      setApproving((all) => ({ ...all, [shotId]: null }));
+      try {
+        await send(() => unapproveTake(shotId));
+      } catch (error) {
+        setApproving(({ [shotId]: _, ...rest }) => rest);
+        throw error;
+      }
+    });
+
   const approveAll = () =>
     run("all", "approve", async () => {
       const takes = Object.fromEntries(approvable.map(({ shotId, takeId }) => [shotId, takeId]));
-      // Закріплюємо те, що на екрані: саме це вона й затвердила.
       setChosen((all) => ({ ...all, ...takes }));
       setApproving((all) => ({ ...all, ...takes }));
       try {
@@ -87,12 +100,10 @@ export function BoardScreen({ board, title, live, send }: Props) {
     });
   }, [board.shots]);
 
-  // Спершу зберігаємо правки. Якщо вони не збереглися, показуємо їх, а не генеруємо за старим описом.
   const generate = (shotId: string) =>
     run(shotId, "generate", async () => {
       if (!(await drafts.flush(shotId))) return setOpenId(shotId);
       const reply = await send(() => generateTake(shotId));
-      // Картка одразу показує новий дубль. До старих можна повернутися перемикачем.
       const shot = reply.shots.find((s) => s.id === shotId);
       const started = shot && activeTake(shot);
       if (started) choose(shotId, started.id);
@@ -105,6 +116,8 @@ export function BoardScreen({ board, title, live, send }: Props) {
       }
       await send(generateAll);
     });
+
+  const switchPictures = (mode: PictureMode) => run("pictures", mode, () => send(() => choosePictures(mode)));
 
   const download = () =>
     run("all", "download", async () => {
@@ -132,7 +145,6 @@ export function BoardScreen({ board, title, live, send }: Props) {
           <br />
           {lengthLabel(shots)}
         </p>
-        {/* Місце зайняте завжди, щоб після першого «Затвердити» назва не переносилася і картки не зсувалися. */}
         <button
           className="b b2 download"
           onClick={download}
@@ -148,7 +160,10 @@ export function BoardScreen({ board, title, live, send }: Props) {
           Нова сцена
         </button>
       </header>
-      <h1>{summary.headline}</h1>
+      <div className="board-title">
+        <h1>{summary.headline}</h1>
+        <PictureSwitch pictures={board.pictures} error={errors.pictures} onChoose={switchPictures} />
+      </div>
       <Timeline shots={shots} now={now} onOpen={setOpenId} />
       <div className="summary">
         <p className="wide-only" aria-live="polite">
@@ -193,6 +208,7 @@ export function BoardScreen({ board, title, live, send }: Props) {
             onOpen={() => setOpenId(shot.id)}
             onChoose={(takeId) => choose(shot.id, takeId)}
             onApprove={(takeId) => approve(shot.id, takeId)}
+            onUnapprove={(takeId) => unapprove(shot.id, takeId)}
             onGenerate={() => generate(shot.id)}
           />
         ))}
@@ -212,6 +228,7 @@ export function BoardScreen({ board, title, live, send }: Props) {
           next={neighbour(1)}
           onGo={setOpenId}
           onApprove={(takeId) => approve(open.id, takeId)}
+          onUnapprove={(takeId) => unapprove(open.id, takeId)}
           onGenerate={() => generate(open.id)}
           onClose={() => setOpenId(null)}
         />
@@ -223,7 +240,6 @@ export function BoardScreen({ board, title, live, send }: Props) {
   );
 }
 
-/** Поточний час, що оновлюється щосекунди, поки є що рахувати. */
 function useNow(active: boolean): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

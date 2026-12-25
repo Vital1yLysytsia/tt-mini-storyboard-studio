@@ -36,7 +36,6 @@ export function checkEdits(shot: Texts, draft: Draft, nameOf: (id: string) => st
   return { edit, problems };
 }
 
-/** Підказка під реплікою: скільки слів є і скільки встигнуть сказати. */
 export function lineHint(text: string, duration: number, name: string): string {
   const words = countWords(text);
   const max = maxWords(duration);

@@ -81,14 +81,12 @@ export function useDrafts({ shots, live, send, nameOf }: Options) {
     [flush, update],
   );
 
-  // Зв'язок з'явився (або сторінку відкрили знову): досилаємо те, що лишилось.
   useEffect(() => {
     if (live) for (const id of Object.keys(latest.current.drafts)) void flush(id);
   }, [live, flush]);
 
   const clear = useCallback(() => update({}), [update]);
 
-  /** Є правки, які самі не збережуться: вона має про це знати. */
   const isStuck = (shot: Shot): boolean => {
     const draft = drafts[shot.id];
     if (!draft) return false;

@@ -2,7 +2,6 @@ import { setTimeout as pause } from "node:timers/promises";
 
 export type Prompt = { system: string; user: string };
 
-/** Усе, що решта коду знає про AI. У тестах тут підробка. */
 export interface Ai {
   ask(prompt: Prompt, signal: AbortSignal): Promise<string>;
 }
@@ -18,7 +17,6 @@ export class AiError extends Error {
   }
 }
 
-/** Що побачить Аня: що сталося і що робити. Технічні подробиці йдуть лише в консоль. */
 export const aiErrorMessages: Record<AiErrorKind, string> = {
   noKey: "AI ще не підключено: немає ключа. Попроси того, хто встановлював програму, додати ключ і запустити її знову.",
   badKey: "AI не прийняв ключ. Попроси того, хто встановлював програму, перевірити ключ або створити новий.",
@@ -39,7 +37,6 @@ const worthRetrying: AiErrorKind[] = ["network", "limit", "overloaded"];
 
 type Sleep = (ms: number, signal: AbortSignal) => Promise<unknown>;
 
-/** Повторює запит, якщо завадив тимчасовий збій. */
 export async function retrying<T>(
   request: () => Promise<T>,
   signal: AbortSignal,
@@ -58,7 +55,6 @@ export async function retrying<T>(
   }
 }
 
-/** Повтори через збій зв'язку. Окремо від виправлень: ті рахує splitScene. */
 export const withRetries = (ai: Ai, pauses?: number[], sleep?: Sleep): Ai => ({
   ask: (prompt, signal) => retrying(() => ai.ask(prompt, signal), signal, pauses, sleep),
 });

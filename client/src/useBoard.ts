@@ -6,7 +6,6 @@ const RETRY_MS = 2000;
 
 export type Send = (request: () => Promise<Board>) => Promise<Board>;
 
-/** Жива дошка: перша подія приносить її цілком, далі приходить кожна зміна. */
 export function useBoard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [connection, setConnection] = useState<"connecting" | "live" | "offline">("connecting");

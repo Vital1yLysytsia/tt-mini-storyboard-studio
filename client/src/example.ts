@@ -1,4 +1,3 @@
-/** Сцена із завдання, слово в слово. */
 export const EXAMPLE_SCENE = `INT. ROOFTOP RESTAURANT — EVENING
 
 MAYA (28, red silk dress) waits at a corner table, city lights behind her. She checks her phone. No messages.

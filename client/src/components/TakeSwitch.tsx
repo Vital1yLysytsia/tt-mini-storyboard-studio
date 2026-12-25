@@ -4,7 +4,6 @@ import { Icon } from "./Icon.tsx";
 
 type Props = { shot: Shot; shown: Take; onChoose: (takeId: string) => void };
 
-/** На картку вміщається три кнопки по 44 px. Коли дублів більше, гортаємо їх стрілками. */
 const MAX_BUTTONS = 3;
 
 export function TakeSwitch({ shot, shown, onChoose }: Props) {

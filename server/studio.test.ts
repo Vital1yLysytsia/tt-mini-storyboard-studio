@@ -31,10 +31,9 @@ const count = (board: Board, status: Take["status"]) => takesOf(board).filter((t
 async function open(generate: Generate, ai: Ai = fakeAi(goodStoryboard())) {
   const store = await Store.open(file, characters);
   opened.push(store);
-  return { store, studio: new Studio(store, ai, generate) };
+  return { store, studio: new Studio(store, ai, { stub: generate, real: generate }) };
 }
 
-/** Дошка з дев'ятьма поділеними шотами. */
 async function ready() {
   const generation = manualGenerate();
   const { store, studio } = await open(generation.generate);
@@ -105,6 +104,65 @@ describe("черга генерацій", () => {
     await tick();
     expect(active.size).toBe(0);
     expect(store.board.shots).toEqual([]);
+  });
+});
+
+describe("заглушки і справжні картинки", () => {
+  const openBoth = async (realAvailable: boolean) => {
+    const [stub, real] = [manualGenerate(), manualGenerate()];
+    const store = await Store.open(file, characters, realAvailable);
+    opened.push(store);
+    const studio = new Studio(store, fakeAi(goodStoryboard()), { stub: stub.generate, real: real.generate });
+    return { store, studio, stub, real };
+  };
+
+  it("перемикач діє на нові дублі, а ті, що в черзі, лишаються у своєму режимі", async () => {
+    const { store, studio, stub, real } = await openBoth(true);
+    studio.split(sampleScene);
+    await vi.waitFor(() => expect(store.board.scene.status).toBe("ready"));
+    studio.generateAll();
+    studio.choosePictures("real");
+    while (stub.active.size > 0) await stub.finish([...stub.active.keys()][0]!);
+    expect([stub.started.length, real.started.length]).toEqual([9, 0]);
+
+    studio.generateAgain(store.board.shots[0]!.id);
+    expect([stub.started.length, real.started.length]).toEqual([9, 1]);
+  });
+
+  it("вибір і режим обірваного дубля переживають перезапуск", async () => {
+    const before = await openBoth(true);
+    before.studio.split(sampleScene);
+    await vi.waitFor(() => expect(before.store.board.scene.status).toBe("ready"));
+    before.studio.choosePictures("real");
+    before.studio.generateAgain(before.store.board.shots[0]!.id);
+    before.studio.choosePictures("stub");
+    await before.store.flush();
+
+    const { store, studio, stub, real } = await openBoth(true);
+    expect(store.board.pictures).toEqual({ mode: "stub", realAvailable: true });
+    studio.resume();
+    expect([stub.started.length, real.started.length]).toEqual([0, 1]);
+  });
+
+  it("без ключа справжні не вмикаються, а збережений вибір повертається до заглушок", async () => {
+    const before = await openBoth(true);
+    before.studio.choosePictures("real");
+    await before.store.flush();
+
+    const { store, studio } = await openBoth(false);
+    expect(store.board.pictures).toEqual({ mode: "stub", realAvailable: false });
+    expect(() => studio.choosePictures("real")).toThrow("потрібен ключ OpenAI");
+  });
+
+  it("дошка, збережена до появи перемикача, відкривається", async () => {
+    const before = await ready();
+    await before.store.flush();
+    const { pictures: _, ...old } = JSON.parse(await readFile(file, "utf8"));
+    await writeFile(file, JSON.stringify(old));
+
+    const { store } = await openBoth(true);
+    expect(store.board.shots).toHaveLength(9);
+    expect(store.board.pictures).toEqual({ mode: "stub", realAvailable: true });
   });
 });
 

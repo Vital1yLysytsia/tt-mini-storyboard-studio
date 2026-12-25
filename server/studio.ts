@@ -1,15 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { ApproveAllRequest } from "../shared/api.ts";
-import type { Board, Shot, Take } from "../shared/types.ts";
+import type { Board, PictureMode, Shot, Take } from "../shared/types.ts";
 import type { Ai } from "./ai.ts";
 import { checkShot } from "./checks.ts";
-import type { Generate } from "./generation.ts";
+import type { Generators } from "./generation.ts";
 import { Queue, isActive } from "./queue.ts";
 import { splitScene } from "./splitScene.ts";
 import type { Store } from "./store.ts";
 
-/** Дію не виконано. message показуємо Ані як є. */
 export class Refusal extends Error {
   constructor(
     readonly kind: "notFound" | "notNow" | "ruleBroken" | "unavailable",
@@ -27,7 +26,6 @@ export const LooseShotEdit = z.object({
 });
 export type LooseShotEdit = z.infer<typeof LooseShotEdit>;
 
-/** Усе, що Аня може зробити з дошкою. */
 export class Studio {
   private queue: Queue;
   private splitting: AbortController | null = null;
@@ -35,12 +33,11 @@ export class Studio {
   constructor(
     readonly store: Store,
     private ai: Ai,
-    generate: Generate,
+    generators: Generators,
   ) {
-    this.queue = new Queue(store, generate);
+    this.queue = new Queue(store, generators);
   }
 
-  /** Після перезапуску продовжуємо те, що обірвалося. */
   resume(): void {
     const { scene } = this.store.board;
     if (scene.status === "splitting") this.startSplitting(scene.text);
@@ -65,12 +62,21 @@ export class Studio {
     });
   }
 
+  choosePictures(mode: PictureMode): Board {
+    if (mode === "real" && !this.store.board.pictures.realAvailable) {
+      throw new Refusal("notNow", "Для справжніх картинок потрібен ключ OpenAI.");
+    }
+    return this.store.update((board) => {
+      board.pictures.mode = mode;
+    });
+  }
+
   generateAll(): Board {
     if (this.store.board.shots.length === 0) throw new Refusal("notNow", "Шотів ще немає. Спершу поділи сцену.");
     const createdAt = new Date().toISOString();
     if (this.store.board.shots.some((shot) => shot.takes.length === 0)) {
       this.store.update((board) => {
-        for (const shot of board.shots) if (shot.takes.length === 0) shot.takes.push(newTake(createdAt));
+        for (const shot of board.shots) if (shot.takes.length === 0) shot.takes.push(newTake(board.pictures.mode, createdAt));
       });
     }
     this.queue.fill();
@@ -80,7 +86,7 @@ export class Studio {
   generateAgain(shotId: string): Board {
     if (!findShot(this.store.board, shotId).takes.some(isActive)) {
       this.store.update((board) => {
-        findShot(board, shotId).takes.push(newTake());
+        findShot(board, shotId).takes.push(newTake(board.pictures.mode));
       });
     }
     this.queue.fill();
@@ -98,7 +104,6 @@ export class Studio {
     });
   }
 
-  /** Або всі, або жодного: якщо хоч один дубль не підходить, дошка лишається як була. */
   approve(approvals: ApproveAllRequest["approvals"]): Board {
     return this.store.update((board) => {
       for (const { shotId, takeId } of approvals) {
@@ -108,6 +113,12 @@ export class Studio {
         if (take.status !== "ready") throw new Refusal("notNow", "Затвердити можна лише готовий дубль.");
         shot.approvedTakeId = takeId;
       }
+    });
+  }
+
+  unapprove(shotId: string): Board {
+    return this.store.update((board) => {
+      findShot(board, shotId).approvedTakeId = null;
     });
   }
 
@@ -157,7 +168,12 @@ export class Studio {
   }
 }
 
-const newTake = (createdAt = new Date().toISOString()): Take => ({ id: randomUUID(), createdAt, status: "queued" });
+const newTake = (mode: PictureMode, createdAt = new Date().toISOString()): Take => ({
+  id: randomUUID(),
+  createdAt,
+  mode,
+  status: "queued",
+});
 
 function findShot(board: Board, id: string): Shot {
   const shot = board.shots.find((s) => s.id === id);

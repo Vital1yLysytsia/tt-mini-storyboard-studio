@@ -1,14 +1,13 @@
 import { setTimeout as pause } from "node:timers/promises";
 import { MAX_GENERATION_SECONDS, MIN_GENERATION_SECONDS } from "../shared/rules.ts";
-import type { Character, ShotDraft } from "../shared/types.ts";
+import type { Character, PictureMode, ShotDraft } from "../shared/types.ts";
 import type { AiErrorKind } from "./ai.ts";
 
 const FAILURE_RATE = 0.2;
 
-/** Повертає адресу картинки або кидає помилку. */
 export type Generate = (takeId: string, shot: ShotDraft, characters: Character[], signal: AbortSignal) => Promise<string>;
+export type Generators = Record<PictureMode, Generate>;
 
-/** Коли просто спробувати ще раз не допоможе, Аня має знати чому. Коротко: це напис на місці картинки. */
 export const pictureProblems: Partial<Record<AiErrorKind, string>> = {
   noKey: "AI ще не підключено: немає ключа",
   badKey: "AI не прийняв ключ. Його треба перевірити",

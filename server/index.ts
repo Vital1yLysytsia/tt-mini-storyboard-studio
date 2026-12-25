@@ -9,19 +9,16 @@ import { createOpenAiGenerate } from "./openaiImages.ts";
 import { Store } from "./store.ts";
 import { Studio } from "./studio.ts";
 
-const store = await Store.open(config.boardFile, characters);
-// Досить одного ключа. Якщо є обидва, беремо OpenAI.
+const store = await Store.open(config.boardFile, characters, config.openAiApiKey !== null);
 const provider = config.openAiApiKey
   ? createOpenAi({ apiKey: config.openAiApiKey, model: config.openAiModel })
   : createGemini({ apiKey: config.geminiApiKey, model: config.geminiModel });
 const ai = withRetries(provider);
-// Справжні картинки коштують грошей, тому вмикаються лише окремим рядком у .env.
 const { openAiApiKey, openAiImageModel, imagesFolder } = config;
-const realPictures = openAiApiKey !== null && openAiImageModel !== null;
-const generate = realPictures
-  ? createOpenAiGenerate({ apiKey: openAiApiKey, model: openAiImageModel, folder: imagesFolder })
-  : createFakeGenerate();
-const studio = new Studio(store, ai, generate);
+const studio = new Studio(store, ai, {
+  stub: createFakeGenerate(),
+  real: createOpenAiGenerate({ apiKey: openAiApiKey, model: openAiImageModel, folder: imagesFolder }),
+});
 
 const server = createApp(studio, imagesFolder).listen(config.port, "127.0.0.1", (error?: Error) => {
   if (error) {
@@ -32,7 +29,9 @@ const server = createApp(studio, imagesFolder).listen(config.port, "127.0.0.1", 
   if (config.openAiApiKey) console.log(`AI: OpenAI, ${config.openAiModel}`);
   else if (config.geminiApiKey) console.log(`AI: Gemini, ${config.geminiModel}`);
   else console.warn("Немає ключа AI (GEMINI_API_KEY або OPENAI_API_KEY). Дошка відкриється, але поділити сцену не вийде.");
-  console.log(realPictures ? `Картинки: OpenAI, ${openAiImageModel}` : "Картинки: безкоштовні заглушки");
+  const { mode, realAvailable } = store.board.pictures;
+  console.log(`Картинки: ${mode === "real" ? `OpenAI, ${openAiImageModel}` : "безкоштовні заглушки"}`);
+  if (!realAvailable) console.log("Для справжніх картинок потрібен OPENAI_API_KEY.");
   // Лише коли порт наш: другий випадково запущений сервер не має чіпати дошку.
   studio.resume();
 });

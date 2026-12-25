@@ -1,9 +1,7 @@
 import type { Character, ShotDraft } from "../shared/types.ts";
 
-/** Один стиль на всі шоти, інакше кадри виглядали б як із різних фільмів. */
 const STYLE = "simple hand-drawn storyboard illustration, clean ink outlines, flat muted colors, soft shading, very little background detail";
 
-/** Художник бачить лише цей шот, тому тут і місце, і зовнішність, і одяг саме в цю мить. */
 export function picturePrompt(shot: ShotDraft, characters: Character[]): string {
   const people = shot.characters.flatMap((id) => characters.find((character) => character.id === id) ?? []);
   const outfit = ({ id, outfit }: Character) => shot.outfits.find((other) => other.character === id)?.outfit ?? outfit;

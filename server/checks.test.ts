@@ -8,7 +8,6 @@ const issuesOf = (storyboard: unknown, scene?: string) => {
   const result = check(storyboard, scene);
   return result.ok ? [] : result.issues;
 };
-/** Правильна відповідь, у якій зіпсовано один шот. */
 const broken = (n: number, over: object) => {
   const storyboard = goodStoryboard();
   storyboard.shots = storyboard.shots.map((shot) => (shot.n === n ? { ...shot, ...over } : shot));

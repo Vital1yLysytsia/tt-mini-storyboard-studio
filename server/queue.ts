@@ -1,7 +1,7 @@
 import { MAX_PARALLEL } from "../shared/rules.ts";
-import { ShotDraft, type Board, type Take } from "../shared/types.ts";
+import { ShotDraft, type Board, type PictureMode, type Take } from "../shared/types.ts";
 import { AiError } from "./ai.ts";
-import { pictureProblems, type Generate } from "./generation.ts";
+import { pictureProblems, type Generators } from "./generation.ts";
 import type { Store } from "./store.ts";
 
 /** Сама черга живе на дошці (дублі зі статусом queued), тому переживає перезапуск. Тут лише ті, що працюють зараз. */
@@ -10,35 +10,35 @@ export class Queue {
 
   constructor(
     private store: Store,
-    private generate: Generate,
+    private generators: Generators,
   ) {}
 
   /** Займає вільні місця. Кликати після кожної зміни черги, зайвий виклик нічого не зламає. */
   fill(): void {
     while (this.running.size < MAX_PARALLEL) {
-      const takeId = oldestQueued(this.store.board);
-      if (!takeId) return;
-      void this.run(takeId);
+      const next = oldestQueued(this.store.board);
+      if (!next) return;
+      void this.run(next.id, next.mode);
     }
   }
 
-  /** Нова сцена: старі генерації зупиняємо й одразу звільняємо місця. */
   cancelAll(): void {
     for (const controller of this.running.values()) controller.abort();
     this.running.clear();
   }
 
-  private async run(takeId: string): Promise<void> {
+  private async run(takeId: string, mode: PictureMode): Promise<void> {
     const controller = new AbortController();
     this.running.set(takeId, controller);
 
     // Знімок саме зараз: правки, зроблені під час очікування, вже враховано. Parse відкидає дублі й затвердження.
     const source = ShotDraft.parse(this.store.board.shots.find((shot) => shot.takes.some((take) => take.id === takeId)));
-    this.replace(takeId, ({ id, createdAt }) => ({ id, createdAt, status: "generating", startedAt: new Date().toISOString(), source }));
+    const startedAt = new Date().toISOString();
+    this.replace(takeId, (take) => (take.status === "queued" ? { ...take, status: "generating", startedAt, source } : take));
 
     let result: { status: "ready"; imageUrl: string } | { status: "failed"; reason: string | null };
     try {
-      result = { status: "ready", imageUrl: await this.generate(takeId, source, this.store.board.characters, controller.signal) };
+      result = { status: "ready", imageUrl: await this.generators[mode](takeId, source, this.store.board.characters, controller.signal) };
     } catch (error) {
       if (!controller.signal.aborted) console.warn(`[Генерація] ${error}`);
       result = { status: "failed", reason: (error instanceof AiError && pictureProblems[error.kind]) || null };
@@ -47,7 +47,11 @@ export class Queue {
     if (controller.signal.aborted) return;
 
     this.running.delete(takeId);
-    this.replace(takeId, (take) => (take.status === "generating" ? { ...take, ...result } : take));
+    this.replace(takeId, (take) => {
+      if (take.status !== "generating") return take;
+      const { mode: _, ...rest } = take;
+      return { ...rest, ...result };
+    });
     this.fill();
   }
 
@@ -60,12 +64,12 @@ export class Queue {
   }
 }
 
-function oldestQueued(board: Board): string | undefined {
+function oldestQueued(board: Board) {
   // Сортування стабільне: за однакового часу першим іде шот, що раніше в сцені.
   return board.shots
     .flatMap((shot) => shot.takes)
     .filter((take) => take.status === "queued")
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))[0]?.id;
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))[0];
 }
 
 export const isActive = (take: Take): boolean => take.status === "queued" || take.status === "generating";

@@ -44,7 +44,6 @@ export function readDialogue(scene: string, characters: Character[]): Speech[] {
   });
 }
 
-/** Наша додаткова перевірка: AI любить скорочувати репліки, щоб вони вмістилися. */
 export function checkDialogue(shots: Pick<ShotDraft, "n" | "line">[], scene: string, characters: Character[]): Issue[] {
   const speeches = readDialogue(scene, characters);
   // Сцена без реплік або записана інакше: порівнювати немає з чим.

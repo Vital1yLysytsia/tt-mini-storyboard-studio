@@ -1,10 +1,9 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { Board, type Character } from "../shared/types.ts";
+import { Board, type Character, type Pictures } from "../shared/types.ts";
 
 type Listener = (board: Board) => void;
 
-/** Єдине місце, де змінюється дошка. Правда в пам'яті, файл її наздоганяє. */
 export class Store {
   private listeners = new Set<Listener>();
   private dirty = false;
@@ -15,10 +14,11 @@ export class Store {
     private current: Board,
   ) {}
 
-  static async open(file: string, characters: Character[]): Promise<Store> {
+  static async open(file: string, characters: Character[], realAvailable = false): Promise<Store> {
     await mkdir(path.dirname(file), { recursive: true });
     const saved = await load(file);
-    return new Store(file, saved ? { ...recover(saved), characters } : { scene: { status: "empty" }, characters, shots: [] });
+    const pictures: Pictures = { mode: realAvailable && saved ? saved.pictures.mode : "stub", realAvailable };
+    return new Store(file, saved ? { ...recover(saved), characters, pictures } : { scene: { status: "empty" }, characters, shots: [], pictures });
   }
 
   get board(): Board {
@@ -41,7 +41,6 @@ export class Store {
     return () => void this.listeners.delete(listener);
   }
 
-  /** Чекає, доки все потрапить у файл. */
   async flush(): Promise<void> {
     await this.writing;
   }
@@ -86,7 +85,7 @@ async function load(file: string): Promise<Board | null> {
 function recover(board: Board): Board {
   for (const shot of board.shots) {
     shot.takes = shot.takes.map((take) =>
-      take.status === "generating" ? { id: take.id, createdAt: take.createdAt, status: "queued" } : take,
+      take.status === "generating" ? { id: take.id, createdAt: take.createdAt, mode: take.mode, status: "queued" } : take,
     );
   }
   return board;

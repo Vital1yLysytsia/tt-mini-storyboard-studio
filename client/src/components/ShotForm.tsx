@@ -12,10 +12,8 @@ type Props = { shot: Shot; characters: Character[]; live: boolean; drafts: Draft
 export function ShotForm({ shot, characters, live, drafts, error, onGenerate }: Props) {
   // Набране в полях. Живе, поки шот відкрито, тому подія з сервера не перепише те, що вона друкує.
   const [typed, setTyped] = useState<Draft>(() => drafts.drafts[shot.id] ?? {});
-  // Хто говорить, відомо з опису. Якщо репліки не було, даємо обрати.
   const [knownSpeaker] = useState(shot.line?.speaker ?? typed.line?.speaker);
 
-  // Куди котиться цифра тривалості. До першого натискання вона стоїть.
   const [roll, setRoll] = useState<"up" | "down">();
 
   const nameOf = (id: string) => characters.find((c) => c.id === id)?.name ?? id;

@@ -1,3 +1,4 @@
+import { imageRoute } from "../../../shared/api.ts";
 import { MAX_GENERATION_SECONDS, MAX_PARALLEL } from "../../../shared/rules.ts";
 import type { Problem, Shot, Take } from "../../../shared/types.ts";
 import { formatNumber, joinList, plural, shotsCount } from "./words.ts";
@@ -16,11 +17,12 @@ export const stateNames: Record<ShotState, string> = {
 
 export const isReady = (take: Take): take is ReadyTake => take.status === "ready";
 
-/** Дубль, який зараз у роботі. Сервер не дає запустити другий, тому він щонайбільше один. */
+/** Справжні картинки лежать на нашому сервері, заглушки – на чужому сайті. */
+export const isStub = (take: Take): boolean => isReady(take) && !take.imageUrl.startsWith(imageRoute(""));
+
 export const activeTake = (shot: Shot): Take | undefined =>
   shot.takes.find((take) => take.status === "generating" || take.status === "queued");
 
-/** Готова картинка важливіша за новий дубль у роботі: з нею вже можна щось робити. */
 export function stateOf(shot: Shot): ShotState {
   if (shot.approvedTakeId) return "approved";
   if (shot.takes.some(isReady)) return "ready";
@@ -60,11 +62,9 @@ export const queueOrder = (shots: Shot[]): string[] =>
 export const secondsSince = (startedAt: string, now: number): number =>
   Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
 
-/** Наскільки заповнити смужку, у відсотках. */
 export const fillLevel = (startedAt: string, now: number): number =>
   Math.min(100, (secondsSince(startedAt, now) / MAX_GENERATION_SECONDS) * 100);
 
-/** Дубль зроблено (чи робиться) за описом, який відтоді змінили. */
 export function isStale(shot: Shot, take: Take): boolean {
   if (take.status !== "ready" && take.status !== "generating") return false;
   const { source } = take;
@@ -76,7 +76,6 @@ export function isStale(shot: Shot, take: Take): boolean {
   );
 }
 
-/** Що написати на місці картинки, поки її немає. */
 export function takeMessage(take: Exclude<Take, ReadyTake>, queue: string[], now: number, othersInWork: boolean) {
   switch (take.status) {
     case "generating": {
@@ -94,17 +93,20 @@ export function takeMessage(take: Exclude<Take, ReadyTake>, queue: string[], now
   }
 }
 
-/** Затвердження видно одразу, ще до відповіді сервера. */
-export const withApprovals = (shots: Shot[], approving: Record<string, string>): Shot[] =>
-  shots.map((shot) => ({ ...shot, approvedTakeId: approving[shot.id] ?? shot.approvedTakeId }));
+/** null означає, що затвердження щойно зняли. */
+export type Approving = Record<string, string | null>;
+
+export const withApprovals = (shots: Shot[], approving: Approving): Shot[] =>
+  shots.map((shot) => {
+    const takeId = approving[shot.id];
+    return takeId === undefined ? shot : { ...shot, approvedTakeId: takeId };
+  });
 
 const MAX_LISTED = 5;
 
-/** «шот 4», «шоти 4 і 5», а коли їх багато – «7 шотів», щоб речення не розросталось. */
 const nameShots = (ns: number[]): string =>
   ns.length > MAX_LISTED ? shotsCount(ns.length) : `${ns.length > 1 ? "шоти" : "шот"} ${joinList(ns)}`;
 
-/** Заголовок дошки і речення про те, що робити зараз. */
 export function summarize(shots: Shot[]) {
   const total = shots.length;
   const numbers = (state: ShotState) => shots.filter((s) => stateOf(s) === state).map((s) => s.n);
@@ -154,7 +156,6 @@ export function summarize(shots: Shot[]) {
 
   const short = allDone ? "Сцену можна монтувати" : counts.join(" · ") || "Поки що нічого не треба";
   const shortRest = work.length ? `У роботі: ${work.join(", ")}` : "";
-  // Поруч стоять дві кнопки, для речень місця немає: переносилися б і зсували картки.
   const crowded = fresh.length > 0 && ready.length > 1;
 
   return {
@@ -169,7 +170,6 @@ export function summarize(shots: Shot[]) {
       : work.length
         ? `${todo.length ? "Решта в роботі" : "У роботі"}: ${work.join(", ")}. Сторінку можна закрити, нічого не загубиться.`
         : "",
-    // Для вузького екрана: самі числа, щоб уміститися в один-два рядки.
     short,
     shortRest,
     runAll: fresh.length ? `Згенерувати решту: ${fresh.length}` : null,
@@ -181,7 +181,6 @@ export function lengthLabel(shots: Shot[]): string {
   return `${shotsCount(shots.length)}, ${formatNumber(seconds)} ${plural(seconds, "секунда", "секунди", "секунд")}`;
 }
 
-/** Заголовок над поясненнями, чому сцену не вдалося розділити. */
 export function problemsTitle(problems: Problem[]): string {
   const count = new Set(problems.map((p) => p.shot)).size;
   if (problems.some((p) => p.shot === null)) return "Ось що завадило";
@@ -190,7 +189,6 @@ export function problemsTitle(problems: Problem[]): string {
   return `${words[count] ?? count} ${plural(count, "шот", "шоти", "шотів")} так і не склалися`;
 }
 
-/** Початок (до крапки чи двокрапки) виділяємо, решта звичайним текстом. */
 export function splitProblem({ shot, message }: Problem): { lead: string; rest: string } {
   const [, lead = message, rest = ""] = message.match(/^(.+?[.!?:])\s+(.+)$/s) ?? [];
   const named = shot === null || /^шот\s+\d/i.test(message);

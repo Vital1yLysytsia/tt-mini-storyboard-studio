@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ShotDraft } from "./types.ts";
+import { PictureMode, ShotDraft } from "./types.ts";
 
 /**
  * Домовленість між сторінкою і сервером.
@@ -20,23 +20,27 @@ export const routes = {
   scene: "/api/scene",
   /** POST: поставити в чергу всі шоти без жодного дубля. */
   generateAll: "/api/takes",
+  /** PUT PicturesRequest: якими будуть наступні картинки. Дублі, що вже в черзі, не змінює. */
+  pictures: "/api/pictures",
   /** PATCH ShotEdit: змінити опис шота. Готових дублів і затвердження не чіпає. */
   shot: (id: string) => `/api/shots/${id}`,
   /** POST: «Згенерувати ще раз». Якщо дубль шота вже чекає чи генерується, нічого не додає. */
   takes: (id: string) => `/api/shots/${id}/takes`,
-  /** PUT ApproveRequest: «Затвердити». Лише для готового дубля. */
+  /** PUT ApproveRequest: «Затвердити». Лише для готового дубля. DELETE: зняти затвердження, дублі лишаються. */
   approved: (id: string) => `/api/shots/${id}/approved`,
   /** PUT ApproveAllRequest: затвердити кілька шотів одразу. Або всі, або жодного. */
   approvedAll: "/api/approved",
-  /** GET: ZIP із затвердженими картинками, «Шот 01.jpg», «Шот 02.jpg» і далі. */
+  /** GET: ZIP із затвердженими картинками, «SHOT 01.jpg», «SHOT 02.jpg» і далі. */
   photos: "/api/photos",
 } as const;
 
-/** Де сторінка бере картинки, які зберіг сервер. */
 export const imageRoute = (name: string) => `/api/images/${name}`;
 
 export const SplitRequest = z.object({ text: z.string().trim().min(1) });
 export type SplitRequest = z.infer<typeof SplitRequest>;
+
+export const PicturesRequest = z.object({ mode: PictureMode });
+export type PicturesRequest = z.infer<typeof PicturesRequest>;
 
 export const ShotEdit = ShotDraft.pick({ action: true, duration: true, line: true }).partial();
 export type ShotEdit = z.infer<typeof ShotEdit>;
@@ -47,6 +51,5 @@ export type ApproveRequest = z.infer<typeof ApproveRequest>;
 export const ApproveAllRequest = z.object({ approvals: z.array(z.object({ shotId: z.string(), takeId: z.string() })).min(1) });
 export type ApproveAllRequest = z.infer<typeof ApproveAllRequest>;
 
-/** message показуємо Ані як є, тому без технічних слів. */
 export const ApiError = z.object({ message: z.string() });
 export type ApiError = z.infer<typeof ApiError>;

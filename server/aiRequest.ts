@@ -23,11 +23,9 @@ type Options = {
   headers: (apiKey: string) => Record<string, string>;
   body: unknown;
   signal: AbortSignal;
-  /** Що означає невдала відповідь саме цього сервісу. */
   errorKind: (status: number, body: string) => AiErrorKind;
 };
 
-/** Надсилає запит до AI. Будь-який збій стає AiError, а ключ не потрапляє в повідомлення. */
 export async function requestAi<T>(answer: z.ZodType<T>, { url, apiKey, headers, body, signal, errorKind }: Options): Promise<T> {
   if (!apiKey) throw new AiError("noKey");
   // Інакше fetch не прийме заголовок, і це виглядало б як проблема зі зв'язком.

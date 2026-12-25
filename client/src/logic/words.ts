@@ -12,7 +12,6 @@ export const formatNumber = (n: number): string => String(Math.round(n * 10) / 1
 
 export const shotsCount = (n: number): string => `${n} ${plural(n, "шот", "шоти", "шотів")}`;
 
-/** «4, 5 і 6» */
 export const joinList = (items: (string | number)[]): string =>
   items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} і ${items.at(-1)}`;
 

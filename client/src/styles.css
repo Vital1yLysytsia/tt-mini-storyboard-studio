@@ -1,4 +1,3 @@
-/* Кольори, розміри й шрифт із погодженого макета */
 :root {
   --ink: #15181f;
   --muted: #555b68;
@@ -7,6 +6,11 @@
   --accent: #1f5eff;
   --accent-strong: #1747c4;
   --accent-soft: #dce6ff;
+  --approved: #23824f;
+  --approved-text: #17693d;
+  --approved-line: #9ccfb1;
+  --approved-soft: #eff8f2;
+  --progress: #dfe3eb;
   --error: #b53c07;
   --error-text: #a33606;
   --error-soft: #fff1e8;
@@ -30,8 +34,10 @@ body {
   margin: 0;
   background: #fff;
   color: var(--ink);
-  font: 400 16px/1.5 "Onest Variable", system-ui, sans-serif;
-  /* Свій відгук на дотик є в кожної кнопки, сірий спалах браузера зайвий */
+  font:
+    400 16px/1.5 "Onest Variable",
+    system-ui,
+    sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -102,6 +108,11 @@ textarea[aria-invalid="true"] {
   max-width: 1280px;
   margin: 0 auto;
   padding: 28px 40px 56px;
+}
+
+.page:has(.grid) {
+  max-width: 1360px;
+  padding-inline: 32px;
 }
 
 .narrow-only {
@@ -202,7 +213,6 @@ textarea[aria-invalid="true"] {
   font-size: 15px;
   text-align: center;
   transform: translateX(-50%);
-  /* Коротке переривання не варте повідомлення */
   animation: appear 0.2s 1s backwards;
 }
 
@@ -406,8 +416,60 @@ aside h2 {
   visibility: hidden;
 }
 
-.board-head + h1 {
+.board-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
   margin: 20px 0 18px;
+}
+
+.pictures {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.switch {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--quiet);
+}
+
+.switch button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    color 0.15s;
+}
+
+.switch button:not(:disabled):hover {
+  color: var(--ink);
+}
+
+.switch button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.switch [aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(21, 24, 31, 0.18);
+  color: var(--ink);
 }
 
 .timeline {
@@ -440,8 +502,8 @@ aside h2 {
 }
 
 .segment.approved {
-  background: var(--accent);
-  color: #fff;
+  background: #cfe9d9;
+  color: var(--approved-text);
 }
 
 .segment.ready {
@@ -454,11 +516,10 @@ aside h2 {
   color: var(--ink);
 }
 
-/* Заповнення під час генерації: рухається лише transform, тому нічого довкола не перемальовується */
 .fill {
   position: absolute;
   inset: 0;
-  background: var(--accent-soft);
+  background: var(--progress);
   transform: scaleY(var(--level));
   transform-origin: bottom;
   transition: transform 1s linear;
@@ -469,7 +530,6 @@ aside h2 {
   transform-origin: left;
 }
 
-/* Новий дубль у роботі, коли готова картинка вже є. Порожня лінія – ще чекає в черзі */
 .segment-take {
   position: absolute;
   right: 16%;
@@ -478,19 +538,11 @@ aside h2 {
   height: 4px;
   border-radius: 2px;
   overflow: hidden;
-  background: #a9c1ff;
+  background: #fff;
 }
 
 .segment-take .fill {
-  background: var(--accent);
-}
-
-.segment.approved .segment-take {
-  background: #6f97ff;
-}
-
-.segment.approved .segment-take .fill {
-  background: #fff;
+  background: var(--muted);
 }
 
 .segment.failed {
@@ -503,7 +555,6 @@ aside h2 {
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
 
-/* Висота із запасом на найдовше речення, щоб картки під ним не стрибали */
 .summary {
   display: flex;
   flex-wrap: wrap;
@@ -538,11 +589,11 @@ aside h2 {
   color: var(--ink);
 }
 
-/* Картки шотів: усі висоти сталі */
+/* Картки шотів */
 .grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 20px;
+  gap: 12px;
 }
 
 .frame {
@@ -563,7 +614,7 @@ aside h2 {
 }
 
 .frame.ring {
-  box-shadow: 0 0 0 4px var(--accent);
+  box-shadow: 0 0 0 3px var(--approved);
 }
 
 .frame-open {
@@ -657,8 +708,8 @@ aside h2 {
 }
 
 .badge.approved {
-  background: var(--accent);
-  color: #fff;
+  background: var(--approved-soft);
+  color: var(--approved-text);
 }
 
 .badge.ready {
@@ -712,8 +763,8 @@ aside h2 {
 }
 
 .takes .approved {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+  background: #cfe9d9;
+  color: var(--approved-text);
 }
 
 .takes [aria-pressed="true"] {
@@ -722,7 +773,8 @@ aside h2 {
 }
 
 .takes .approved[aria-pressed="true"] {
-  background: var(--accent);
+  background: var(--approved);
+  color: #fff;
 }
 
 .takes-count {
@@ -762,7 +814,6 @@ aside h2 {
   margin-right: -10px;
 }
 
-/* Висоту тексту задає найдовший у рядку: результати генерації її не міняють */
 .card {
   --side: 14px;
   display: flex;
@@ -771,7 +822,6 @@ aside h2 {
   border-radius: 16px;
 }
 
-/* Картинка впритул до рамки, тому заокруглена лише згори */
 .card .frame,
 .card .frame-open {
   border-radius: 15px 15px 0 0;
@@ -811,6 +861,7 @@ aside h2 {
 
 .card-actions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 44px 44px;
   gap: 4px;
   margin-top: 12px;
@@ -834,10 +885,46 @@ aside h2 {
   color: var(--muted);
 }
 
-.card-actions .done {
+.approved-mark {
+  display: flex;
+  height: 44px;
+  border: 1.5px solid var(--approved-line);
+  border-radius: 12px;
+  background: var(--approved-soft);
   font-size: 15px;
   font-weight: 600;
-  color: var(--accent-strong);
+  color: var(--approved-text);
+}
+
+.approved-mark span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 8px;
+}
+
+.approved-mark button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  opacity: 0.7;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    opacity 0.15s;
+}
+
+.approved-mark button:hover {
+  background: #dcefe3;
+  opacity: 1;
 }
 
 /* Вікна поверх дошки */
@@ -934,7 +1021,6 @@ aside h2 {
   gap: 8px;
 }
 
-/* Стрілку малюємо самі: рідна в кожному браузері своя і тулиться до краю */
 .select {
   position: relative;
   display: inline-flex;
@@ -1018,16 +1104,6 @@ aside h2 {
   padding: 0 6px;
 }
 
-.take-list .approved-mark {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 44px;
-  margin: 0;
-  font-weight: 600;
-  color: var(--accent-strong);
-}
-
 .stale {
   position: absolute;
   bottom: 8px;
@@ -1083,7 +1159,7 @@ button svg,
     rotate 0.25s var(--spring);
 }
 
-/* Відгук на дотик: коротко, лише там, де вона щось робить */
+/* Відгук на дотик */
 @media (prefers-reduced-motion: no-preference) {
   .b:active,
   .takes button:not(:disabled):active {
@@ -1133,13 +1209,11 @@ button svg,
   }
 }
 
-/* Наведення є лише в миші: на телефоні воно б залипало після дотику */
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .segment:hover {
     filter: brightness(0.95);
   }
 
-  /* На всій рамці, щоб картинка не смикалася, коли курсор переходить на перемикач дублів */
   .frame:has(.frame-open):hover .picture {
     scale: 1.03;
   }
@@ -1206,12 +1280,17 @@ button svg,
 }
 
 /* Менші екрани */
+@media (max-width: 1320px) {
+  .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1160px) {
   .grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  /* Поруч із кнопками довгий текст переносився б і зсував картки, тому тут самі числа */
   .wide-only {
     display: none;
   }
@@ -1251,7 +1330,6 @@ button svg,
 }
 
 @media (max-width: 840px) {
-  /* Щоб кнопка, на яку перейшли з клавіатури, не ховалася під підсумком */
   html:has(.summary) {
     scroll-padding-bottom: 130px;
   }
@@ -1260,12 +1338,14 @@ button svg,
     padding: 20px 24px 40px;
   }
 
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
+  .page:has(.grid) {
+    padding-inline: 20px;
   }
 
-  /* Підсумок і головна кнопка завжди під рукою внизу, а картки починаються одразу під смужкою */
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .page:has(.summary) {
     padding-bottom: 150px;
   }
@@ -1280,7 +1360,7 @@ button svg,
     gap: 10px 20px;
     min-height: 0;
     margin: 0;
-    padding: 12px 24px max(12px, env(safe-area-inset-bottom));
+    padding: 12px 20px max(12px, env(safe-area-inset-bottom));
     border-top: 1px solid #e3e5ea;
     background: #fff;
     font-size: 15px;
@@ -1301,7 +1381,6 @@ button svg,
     margin-bottom: 24px;
   }
 
-  /* Низ екрана зайнятий підсумком */
   .offline {
     top: 12px;
     bottom: auto;
@@ -1323,6 +1402,10 @@ button svg,
     padding: 16px 16px 32px;
   }
 
+  .page:has(.grid) {
+    padding-inline: 12px;
+  }
+
   .brand {
     margin-bottom: 20px;
   }
@@ -1342,12 +1425,10 @@ button svg,
     font-size: 19px;
   }
 
-  /* Завжди один рядок: інакше картки зсувалися б, коли після запуску заголовок коротшає */
   .board-head {
     gap: 4px;
   }
 
-  /* Довга назва не має відсувати картки вниз */
   .board-head p {
     overflow: hidden;
     min-width: 0;
@@ -1378,18 +1459,32 @@ button svg,
     display: none;
   }
 
-  .board-head + h1 {
+  .board-title {
     margin: 12px 0 14px;
+  }
+
+  .board-title h1 {
     font-size: min(28px, 6.6vw);
     white-space: nowrap;
   }
 
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+  .pictures {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    width: 100%;
+    font-size: 13px;
+    line-height: 1.35;
   }
 
-  /* На числа місця немає, тож це просто смужка прогресу. Натискати можна й трохи повз неї */
+  .switch button {
+    padding: 0 12px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
   .timeline {
     gap: 3px;
     margin-bottom: 20px;
@@ -1426,13 +1521,31 @@ button svg,
     font-size: min(15px, 4.2vw);
   }
 
-  .segment.ready,
-  .segment > .fill {
+  .approved-mark {
+    font-size: min(15px, 3.9vw);
+  }
+
+  .approved-mark span {
+    gap: 4px;
+    padding-left: 4px;
+  }
+
+  .approved-mark button {
+    width: 34px;
+  }
+
+
+  .segment.approved {
+    background: #6cb88b;
+  }
+
+  .segment.ready {
     background: #a9c1ff;
   }
 
   .segment > .fill {
     border-radius: 4px;
+    background: #b3b9c5;
   }
 
   .segment.failed {
@@ -1452,7 +1565,7 @@ button svg,
   }
 
   .summary {
-    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
   }
 
   .summary-actions {
@@ -1464,7 +1577,6 @@ button svg,
     padding: 0 10px;
   }
 
-  /* Вікно шота на весь екран, заголовок із кнопками лишається згори */
   .overlay:not(:has(.ask)) {
     padding: 0;
     background: #fff;
@@ -1530,5 +1642,11 @@ button svg,
   .frame,
   .picture {
     transition: none !important;
+  }
+}
+
+@media (max-width: 360px) {
+  .card .approved-mark .icon-approved {
+    display: none;
   }
 }

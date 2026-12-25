@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Character, Shot, Take } from "../../../shared/types.ts";
-import { isReady, isStale, takeMessage } from "../logic/board.ts";
+import { isReady, isStale, isStub, takeMessage } from "../logic/board.ts";
 import type { Drafts } from "../useDrafts.ts";
+import { ApprovedMark } from "./ApprovedMark.tsx";
 import { Fill } from "./Fill.tsx";
 import { Icon } from "./Icon.tsx";
 import { Offline } from "./Offline.tsx";
@@ -22,12 +23,13 @@ type Props = {
   next?: string;
   onGo: (shotId: string) => void;
   onApprove: (takeId: string) => void;
+  onUnapprove: (takeId: string) => void;
   onGenerate: () => void;
   onClose: () => void;
 };
 
 export function ShotDialog(props: Props) {
-  const { shot, characters, queue, now, inWork, live, drafts, error, prev, next, onGo, onApprove, onGenerate } = props;
+  const { shot, characters, queue, now, inWork, live, drafts, error, prev, next, onGo, onApprove, onUnapprove, onGenerate } = props;
   const ref = useModal();
 
   const go = (id?: string) => {
@@ -81,6 +83,7 @@ export function ShotDialog(props: Props) {
                     now={now}
                     inWork={inWork}
                     onApprove={() => onApprove(take.id)}
+                    onUnapprove={() => onUnapprove(take.id)}
                   />
                 ))}
               </ol>
@@ -109,9 +112,10 @@ type TileProps = {
   now: number;
   inWork: boolean;
   onApprove: () => void;
+  onUnapprove: () => void;
 };
 
-function TakeTile({ shot, take, number, queue, now, inWork, onApprove }: TileProps) {
+function TakeTile({ shot, take, number, queue, now, inWork, onApprove, onUnapprove }: TileProps) {
   const [fresh, setFresh] = useState(false);
   const approved = take.id === shot.approvedTakeId;
   const message = !isReady(take) && takeMessage(take, queue, now, inWork);
@@ -126,14 +130,15 @@ function TakeTile({ shot, take, number, queue, now, inWork, onApprove }: TilePro
             <span className="message-hint">{message.hint}</span>
           </div>
         )}
-        {isStale(shot, take) && <span className="stale">За старим описом</span>}
+        {isStub(take) ? (
+          <span className="stale">Заглушка, не за описом</span>
+        ) : (
+          isStale(shot, take) && <span className="stale">За старим описом</span>
+        )}
       </div>
       <p>Дубль {number}</p>
       {approved ? (
-        <p className={fresh ? "approved-mark fresh" : "approved-mark"}>
-          <Icon name="approved" size={18} width={2.2} />
-          Затверджено
-        </p>
+        <ApprovedMark fresh={fresh} label={`Зняти затвердження, дубль ${number}`} onUndo={onUnapprove} />
       ) : (
         isReady(take) && (
           <button
@@ -152,7 +157,6 @@ function TakeTile({ shot, take, number, queue, now, inWork, onApprove }: TilePro
   );
 }
 
-/** Решта опису, за яким робиться картинка. Лише для читання. */
 function ShotInfo({ shot, characters }: { shot: Shot; characters: Character[] }) {
   const nameOf = (id: string) => characters.find((c) => c.id === id)?.name ?? id;
   const rows = [

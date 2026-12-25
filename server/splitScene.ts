@@ -13,11 +13,9 @@ type Options = {
   characters: Character[];
   ai: Ai;
   signal: AbortSignal;
-  /** Перша відповідь уже є: далі перевіряємо й виправляємо. */
   onFirstAnswer?: () => void;
 };
 
-/** Запит → перевірка кодом → виправлення з точним переліком помилок → знову повна перевірка. */
 export async function splitScene({ text, characters, ai, signal, onFirstAnswer }: Options): Promise<SplitResult> {
   let prompt = firstPrompt(text, characters);
   let issues: Issue[] = [];
@@ -46,7 +44,6 @@ export async function splitScene({ text, characters, ai, signal, onFirstAnswer }
   return { ok: false, problems: toProblems(issues) };
 }
 
-/** Без тексту для AI і без повторів: на один шот може бути кілька однакових зауважень про форму. */
 function toProblems(issues: Issue[]): Problem[] {
   const unique = new Map(issues.map(({ fix: _fix, ...problem }) => [`${problem.shot}|${problem.message}|${problem.quote}`, problem]));
   return [...unique.values()];

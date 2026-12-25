@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Board, Take } from "../shared/types.ts";
-import type { Ai } from "./ai.ts";
+import { AiError, type Ai } from "./ai.ts";
 import { characters } from "./characters.ts";
 import { createFakeGenerate, type Generate } from "./generation.ts";
 import { Store } from "./store.ts";
 import { Studio } from "./studio.ts";
-import { fakeAi, goodStoryboard, manualGenerate, sampleScene, tick } from "./testing.ts";
+import { draft, fakeAi, goodStoryboard, manualGenerate, sampleScene, tick } from "./testing.ts";
 
 let folder: string;
 let file: string;
@@ -85,6 +85,17 @@ describe("черга генерацій", () => {
     expect(shot(0).takes[0]).toMatchObject({ status: "ready", source: { action: "Maya waits at a corner table" } });
     expect(shot(3).takes[0]).toMatchObject({ status: "generating", source: { action: "вчасно" } });
     expect(shot(3).takes[0]).not.toHaveProperty("source.takes");
+  });
+
+  it("пояснює невдачу лише тоді, коли повтор не допоможе", async () => {
+    const failures = [new AiError("noCredit"), new Error("збій")];
+    const { studio, store } = await open(async () => Promise.reject(failures.shift() ?? new Error("збій")));
+    studio.split(sampleScene);
+    await vi.waitFor(() => expect(store.board.scene.status).toBe("ready"));
+    studio.generateAll();
+    await vi.waitFor(() => expect(count(store.board, "failed")).toBe(9));
+    const reasons = takesOf(store.board).map((take) => take.status === "failed" && take.reason);
+    expect(reasons.slice(0, 2)).toEqual(["На рахунку AI закінчилися гроші", null]);
   });
 
   it("нова сцена зупиняє старі генерації та звільняє всі місця", async () => {
@@ -165,7 +176,7 @@ describe("фейкова генерація", () => {
   it("триває 5–20 секунд і падає в кожному п'ятому випадку", async () => {
     const slept: number[] = [];
     const run = (...values: number[]) =>
-      createFakeGenerate({ random: () => values.shift()!, sleep: async (ms) => slept.push(ms) })("abc", new AbortController().signal);
+      createFakeGenerate({ random: () => values.shift()!, sleep: async (ms) => slept.push(ms) })("abc", draft(), characters, new AbortController().signal);
     expect(await run(0, 0.2)).toBe("https://picsum.photos/seed/abc/360/640");
     await expect(run(1, 0.19)).rejects.toThrow();
     expect(slept).toEqual([5_000, 20_000]);

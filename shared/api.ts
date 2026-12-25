@@ -27,6 +27,9 @@ export const routes = {
   approved: (id: string) => `/api/shots/${id}/approved`,
 } as const;
 
+/** Де сторінка бере картинки, які зберіг сервер. */
+export const imageRoute = (name: string) => `/api/images/${name}`;
+
 export const SplitRequest = z.object({ text: z.string().trim().min(1) });
 export type SplitRequest = z.infer<typeof SplitRequest>;
 

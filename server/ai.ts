@@ -7,7 +7,7 @@ export interface Ai {
   ask(prompt: Prompt, signal: AbortSignal): Promise<string>;
 }
 
-export type AiErrorKind = "noKey" | "badKey" | "noCredit" | "limit" | "overloaded" | "network" | "timeout" | "other";
+export type AiErrorKind = "noKey" | "badKey" | "noCredit" | "limit" | "overloaded" | "network" | "timeout" | "blocked" | "other";
 
 export class AiError extends Error {
   constructor(
@@ -27,6 +27,7 @@ export const aiErrorMessages: Record<AiErrorKind, string> = {
   overloaded: "AI зараз перевантажений. Твій текст збережено, спробуй ще раз за кілька хвилин.",
   network: "Немає зв'язку з AI. Перевір інтернет і спробуй ще раз.",
   timeout: "AI думав надто довго і не відповів. Спробуй ще раз або встав коротшу сцену.",
+  blocked: "AI відмовився працювати з цим текстом. Зміни його і спробуй ще раз.",
   other: "Не вдалося отримати відповідь від AI. Спробуй ще раз, а якщо не допоможе, покажи це тому, хто встановлював програму.",
 };
 
@@ -36,24 +37,28 @@ export const RETRY_PAUSES = [2_000, 6_000, 15_000];
 // Після timeout не повторюємо: Аня вже чекала півтори хвилини.
 const worthRetrying: AiErrorKind[] = ["network", "limit", "overloaded"];
 
-/** Повтори через збій зв'язку. Окремо від виправлень: ті рахує splitScene. */
-export function withRetries(
-  ai: Ai,
+type Sleep = (ms: number, signal: AbortSignal) => Promise<unknown>;
+
+/** Повторює запит, якщо завадив тимчасовий збій. */
+export async function retrying<T>(
+  request: () => Promise<T>,
+  signal: AbortSignal,
   pauses = RETRY_PAUSES,
-  sleep: (ms: number, signal: AbortSignal) => Promise<unknown> = (ms, signal) => pause(ms, undefined, { signal }),
-): Ai {
-  return {
-    async ask(prompt, signal) {
-      for (let retry = 0; ; retry++) {
-        try {
-          return await ai.ask(prompt, signal);
-        } catch (error) {
-          const ms = pauses[retry];
-          if (ms === undefined || !(error instanceof AiError) || !worthRetrying.includes(error.kind)) throw error;
-          console.warn(`[AI] ${error.message}. Повтор ${retry + 1} з ${pauses.length} через ${ms / 1000} с`);
-          await sleep(ms, signal);
-        }
-      }
-    },
-  };
+  sleep: Sleep = (ms, signal) => pause(ms, undefined, { signal }),
+): Promise<T> {
+  for (let retry = 0; ; retry++) {
+    try {
+      return await request();
+    } catch (error) {
+      const ms = pauses[retry];
+      if (ms === undefined || !(error instanceof AiError) || !worthRetrying.includes(error.kind)) throw error;
+      console.warn(`[AI] ${error.message}. Повтор ${retry + 1} з ${pauses.length} через ${ms / 1000} с`);
+      await sleep(ms, signal);
+    }
+  }
 }
+
+/** Повтори через збій зв'язку. Окремо від виправлень: ті рахує splitScene. */
+export const withRetries = (ai: Ai, pauses?: number[], sleep?: Sleep): Ai => ({
+  ask: (prompt, signal) => retrying(() => ai.ask(prompt, signal), signal, pauses, sleep),
+});

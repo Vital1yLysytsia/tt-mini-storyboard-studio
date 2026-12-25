@@ -5,6 +5,7 @@ import { config } from "./config.ts";
 import { createGemini } from "./gemini.ts";
 import { createFakeGenerate } from "./generation.ts";
 import { createOpenAi } from "./openai.ts";
+import { createOpenAiGenerate } from "./openaiImages.ts";
 import { Store } from "./store.ts";
 import { Studio } from "./studio.ts";
 
@@ -14,9 +15,15 @@ const provider = config.openAiApiKey
   ? createOpenAi({ apiKey: config.openAiApiKey, model: config.openAiModel })
   : createGemini({ apiKey: config.geminiApiKey, model: config.geminiModel });
 const ai = withRetries(provider);
-const studio = new Studio(store, ai, createFakeGenerate());
+// Справжні картинки коштують грошей, тому вмикаються лише окремим рядком у .env.
+const { openAiApiKey, openAiImageModel, imagesFolder } = config;
+const realPictures = openAiApiKey !== null && openAiImageModel !== null;
+const generate = realPictures
+  ? createOpenAiGenerate({ apiKey: openAiApiKey, model: openAiImageModel, folder: imagesFolder })
+  : createFakeGenerate();
+const studio = new Studio(store, ai, generate);
 
-const server = createApp(studio).listen(config.port, "127.0.0.1", (error?: Error) => {
+const server = createApp(studio, imagesFolder).listen(config.port, "127.0.0.1", (error?: Error) => {
   if (error) {
     console.error(`Порт ${config.port} не відкрився: ${error.message}. Зміни API_PORT у файлі .env.`);
     process.exit(1);
@@ -25,6 +32,7 @@ const server = createApp(studio).listen(config.port, "127.0.0.1", (error?: Error
   if (config.openAiApiKey) console.log(`AI: OpenAI, ${config.openAiModel}`);
   else if (config.geminiApiKey) console.log(`AI: Gemini, ${config.geminiModel}`);
   else console.warn("Немає ключа AI (GEMINI_API_KEY або OPENAI_API_KEY). Дошка відкриється, але поділити сцену не вийде.");
+  console.log(realPictures ? `Картинки: OpenAI, ${openAiImageModel}` : "Картинки: безкоштовні заглушки");
   // Лише коли порт наш: другий випадково запущений сервер не має чіпати дошку.
   studio.resume();
 });

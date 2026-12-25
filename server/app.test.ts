@@ -24,7 +24,7 @@ beforeEach(async () => {
   folder = await mkdtemp(path.join(tmpdir(), "board-"));
   store = await Store.open(path.join(folder, "board.json"), characters);
   generation = manualGenerate();
-  const app = createApp(new Studio(store, fakeAi(goodStoryboard(), goodStoryboard()), generation.generate));
+  const app = createApp(new Studio(store, fakeAi(goodStoryboard(), goodStoryboard()), generation.generate), path.join(folder, "images"));
   await new Promise<void>((resolve) => (server = app.listen(0, "127.0.0.1", () => resolve())));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });

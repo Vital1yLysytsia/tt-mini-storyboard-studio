@@ -1,6 +1,6 @@
 import express, { type ErrorRequestHandler, type Response } from "express";
 import type { z } from "zod";
-import { ApproveRequest, SplitRequest, routes, type ApiError } from "../shared/api.ts";
+import { ApproveRequest, SplitRequest, imageRoute, routes, type ApiError } from "../shared/api.ts";
 import type { Board } from "../shared/types.ts";
 import { LooseShotEdit, Refusal, type Studio } from "./studio.ts";
 
@@ -9,7 +9,7 @@ const refusalStatus = { notFound: 404, notNow: 409, ruleBroken: 422 } as const;
 const badRequest = "Не вдалося прочитати запит. Онови сторінку і спробуй ще раз.";
 
 /** Лише HTTP: розібрати запит, покликати Studio, віддати дошку. */
-export function createApp(studio: Studio) {
+export function createApp(studio: Studio, imagesFolder: string) {
   const app = express();
   app.use(express.json());
 
@@ -35,6 +35,9 @@ export function createApp(studio: Studio) {
   app.patch<{ id: string }>(routes.shot(":id"), (req, res) => send(res, studio.edit(req.params.id, read(LooseShotEdit, req.body))));
   app.post<{ id: string }>(routes.takes(":id"), (req, res) => send(res, studio.generateAgain(req.params.id)));
   app.put<{ id: string }>(routes.approved(":id"), (req, res) => send(res, studio.approve(req.params.id, read(ApproveRequest, req.body).takeId)));
+
+  // Картинка дубля ніколи не змінюється, тож браузер може не питати про неї вдруге.
+  app.use(imageRoute(""), express.static(imagesFolder, { index: false, immutable: true, maxAge: "1y" }));
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ message: "Такої дії немає. Онови сторінку." } satisfies ApiError);

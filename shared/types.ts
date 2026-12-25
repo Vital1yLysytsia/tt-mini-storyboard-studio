@@ -45,8 +45,9 @@ const started = { startedAt: z.iso.datetime(), source: ShotDraft };
 export const Take = z.discriminatedUnion("status", [
   z.object({ ...takeBase, status: z.literal("queued") }),
   z.object({ ...takeBase, ...started, status: z.literal("generating") }),
-  z.object({ ...takeBase, ...started, status: z.literal("ready"), imageUrl: z.url() }),
-  z.object({ ...takeBase, ...started, status: z.literal("failed"), reason: z.string() }),
+  z.object({ ...takeBase, ...started, status: z.literal("ready"), imageUrl: z.string().min(1) }),
+  /** reason: null означає випадковий збій, досить спробувати ще раз. */
+  z.object({ ...takeBase, ...started, status: z.literal("failed"), reason: z.string().nullable() }),
 ]);
 export type Take = z.infer<typeof Take>;
 

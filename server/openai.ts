@@ -51,10 +51,11 @@ export function createOpenAi({ apiKey, model }: { apiKey: string | null; model: 
   };
 }
 
-function errorKind(status: number, body: string): AiErrorKind {
+export function errorKind(status: number, body: string): AiErrorKind {
   // 429 буває і від поспіху, і від порожнього рахунку. Друге повтором не виправити.
   if (status === 429) return /insufficient_quota|credit_balance_exhausted|(spend|usage)_limit_exceeded/.test(body) ? "noCredit" : "limit";
   if (status === 408 || status >= 500) return "overloaded";
   if (status === 401 || status === 403) return "badKey";
+  if (body.includes("moderation_blocked")) return "blocked";
   return "other";
 }

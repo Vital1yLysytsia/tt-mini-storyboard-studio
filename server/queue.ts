@@ -1,9 +1,8 @@
 import { MAX_PARALLEL } from "../shared/rules.ts";
-import { ShotDraft, type Board, type Shot, type Take } from "../shared/types.ts";
-import type { Generate } from "./generation.ts";
+import { ShotDraft, type Board, type Take } from "../shared/types.ts";
+import { AiError } from "./ai.ts";
+import { pictureProblems, type Generate } from "./generation.ts";
 import type { Store } from "./store.ts";
-
-const failedReason = "Картинка не вийшла, таке буває. Спробуй згенерувати ще раз.";
 
 /** Сама черга живе на дошці (дублі зі статусом queued), тому переживає перезапуск. Тут лише ті, що працюють зараз. */
 export class Queue {
@@ -33,21 +32,16 @@ export class Queue {
     const controller = new AbortController();
     this.running.set(takeId, controller);
 
-    this.replace(takeId, (take, shot) => ({
-      id: take.id,
-      createdAt: take.createdAt,
-      status: "generating",
-      startedAt: new Date().toISOString(),
-      // Знімок саме зараз: правки, зроблені під час очікування, вже враховано. Parse відкидає дублі й апрув.
-      source: ShotDraft.parse(shot),
-    }));
+    // Знімок саме зараз: правки, зроблені під час очікування, вже враховано. Parse відкидає дублі й апрув.
+    const source = ShotDraft.parse(this.store.board.shots.find((shot) => shot.takes.some((take) => take.id === takeId)));
+    this.replace(takeId, ({ id, createdAt }) => ({ id, createdAt, status: "generating", startedAt: new Date().toISOString(), source }));
 
-    let result: { status: "ready"; imageUrl: string } | { status: "failed"; reason: string };
+    let result: { status: "ready"; imageUrl: string } | { status: "failed"; reason: string | null };
     try {
-      result = { status: "ready", imageUrl: await this.generate(takeId, controller.signal) };
+      result = { status: "ready", imageUrl: await this.generate(takeId, source, this.store.board.characters, controller.signal) };
     } catch (error) {
       if (!controller.signal.aborted) console.warn(`[Генерація] ${error}`);
-      result = { status: "failed", reason: failedReason };
+      result = { status: "failed", reason: (error instanceof AiError && pictureProblems[error.kind]) || null };
     }
     // Скасований дубль уже не на дошці, а його місце звільнив cancelAll.
     if (controller.signal.aborted) return;
@@ -57,10 +51,10 @@ export class Queue {
     this.fill();
   }
 
-  private replace(takeId: string, change: (take: Take, shot: Shot) => Take): void {
+  private replace(takeId: string, change: (take: Take) => Take): void {
     this.store.update((board) => {
       for (const shot of board.shots) {
-        shot.takes = shot.takes.map((take) => (take.id === takeId ? change(take, shot) : take));
+        shot.takes = shot.takes.map((take) => (take.id === takeId ? change(take) : take));
       }
     });
   }

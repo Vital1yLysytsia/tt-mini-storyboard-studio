@@ -80,7 +80,7 @@ export function manualGenerate() {
   const started: string[] = [];
   const active = new Map<string, { resolve: (url: string) => void; reject: (error: Error) => void }>();
   let peak = 0;
-  const generate: Generate = (takeId, signal) =>
+  const generate: Generate = (takeId, _shot, _characters, signal) =>
     new Promise((resolve, reject) => {
       started.push(takeId);
       active.set(takeId, { resolve, reject });

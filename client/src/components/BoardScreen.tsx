@@ -43,10 +43,21 @@ export function BoardScreen({ board, title, live, send }: Props) {
       setApproving((all) => ({ ...all, [shotId]: takeId }));
       try {
         await send(() => approveTake(shotId, takeId));
-      } finally {
+      } catch (error) {
         setApproving(({ [shotId]: _, ...rest }) => rest);
+        throw error;
       }
     });
+
+  // Тримаємо апрув, доки його не покаже сама дошка: якщо прибрати раніше, позначка на мить зникла б.
+  useEffect(() => {
+    setApproving((all) => {
+      const left = Object.entries(all).filter(([id, takeId]) =>
+        board.shots.some((s) => s.id === id && s.approvedTakeId !== takeId),
+      );
+      return left.length === Object.keys(all).length ? all : Object.fromEntries(left);
+    });
+  }, [board.shots]);
 
   // Спершу зберігаємо правки. Якщо вони не збереглися, показуємо їх, а не генеруємо за старим описом.
   const generate = (shotId: string) =>
@@ -90,10 +101,14 @@ export function BoardScreen({ board, title, live, send }: Props) {
       <h1>{summary.headline}</h1>
       <Timeline shots={shots} now={now} onOpen={setOpenId} />
       <div className="summary">
-        <p aria-live="polite">
+        <p className="wide-only" aria-live="polite">
           <b>{summary.todo}</b>
           <br />
           {errors.all ? <span className="error-text">{errors.all}</span> : summary.rest}
+        </p>
+        <p className="narrow-only" aria-live="polite">
+          <b>{summary.short}</b>
+          {errors.all ? <span className="error-text">{errors.all}</span> : summary.shortRest && <span>{summary.shortRest}</span>}
         </p>
         {summary.runAll && (
           <button className="b b1" onClick={generateRest}>

@@ -1,7 +1,8 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import type { Character, Shot, Take } from "../../../shared/types.ts";
-import { fillLevel, isReady, isStale, takeMessage } from "../logic/board.ts";
+import { isReady, isStale, takeMessage } from "../logic/board.ts";
 import type { Drafts } from "../useDrafts.ts";
+import { Fill } from "./Fill.tsx";
 import { Icon } from "./Icon.tsx";
 import { Offline } from "./Offline.tsx";
 import { Picture } from "./Picture.tsx";
@@ -114,13 +115,10 @@ function TakeTile({ shot, take, number, queue, now, inWork, onApprove }: TilePro
   const [fresh, setFresh] = useState(false);
   const approved = take.id === shot.approvedTakeId;
   const message = !isReady(take) && takeMessage(take, queue, now, inWork);
-  const level = take.status === "generating" ? fillLevel(take.startedAt, now) : 0;
   return (
     <li>
-      <div
-        className={`frame ${approved ? "approved ring" : take.status}`}
-        style={{ "--level": `${level}%` } as CSSProperties}
-      >
+      <div className={`frame ${approved ? "approved ring" : take.status}`}>
+        <Fill take={take} now={now} />
         {isReady(take) && <Picture src={take.imageUrl} alt={`Дубль ${number}: ${take.source.action}`} />}
         {message && (
           <div className="message">

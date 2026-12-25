@@ -1,6 +1,6 @@
-import type { CSSProperties } from "react";
 import type { Shot } from "../../../shared/types.ts";
-import { activeTake, fillLevel, stateNames, stateOf } from "../logic/board.ts";
+import { activeTake, stateNames, stateOf } from "../logic/board.ts";
+import { Fill } from "./Fill.tsx";
 
 type Props = { shots: Shot[]; now: number; onOpen: (id: string) => void };
 
@@ -19,18 +19,22 @@ export const Timeline = ({ shots, now, onOpen }: Props) => (
       ]
         .filter(Boolean)
         .join(", ");
-      const level = active?.status === "generating" ? fillLevel(active.startedAt, now) : 0;
       return (
         <button
           key={shot.id}
           className={`segment ${state}`}
-          style={{ flexGrow: shot.duration, "--level": `${level}%` } as CSSProperties}
+          style={{ flexGrow: shot.duration }}
           aria-label={label}
           title={label}
           onClick={() => onOpen(shot.id)}
         >
+          {active && !again && <Fill key={active.id} take={active} now={now} />}
           <span>{shot.n}</span>
-          {again && <i className="segment-take" />}
+          {again && (
+            <i className="segment-take">
+              <Fill key={again.id} take={again} now={now} />
+            </i>
+          )}
         </button>
       );
     })}

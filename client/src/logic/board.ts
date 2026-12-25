@@ -78,7 +78,7 @@ export function takeMessage(take: Exclude<Take, ReadyTake>, queue: string[], now
     case "failed":
       return {
         head: "Картинка не вийшла",
-        hint: othersInWork ? "Таке буває. Решта шотів генерується далі" : "Таке буває. Спробуй ще раз",
+        hint: take.reason ?? (othersInWork ? "Таке буває. Решта шотів генерується далі" : "Таке буває. Спробуй ще раз"),
       };
   }
 }
@@ -118,6 +118,8 @@ export function summarize(shots: Shot[]) {
         total > MAX_PARALLEL
           ? "Одночасно генеруються три шоти, решта чекає своєї черги."
           : `Одна картинка генерується до ${MAX_GENERATION_SECONDS} секунд.`,
+      short: "Переглянь описи й запускай",
+      shortRest: "",
       runAll: total === 1 ? "Згенерувати шот" : `Згенерувати всі ${shotsCount(total)}`,
     };
   }
@@ -133,6 +135,12 @@ export function summarize(shots: Shot[]) {
     fresh.length && `Ще без картинки ${nameShots(fresh)}.`,
   ].filter(Boolean);
 
+  const counts = [
+    ready.length && `Чекають на апрув: ${ready.length}`,
+    failed.length && `Не вийшли: ${failed.length}`,
+    fresh.length && `Без картинки: ${fresh.length}`,
+  ].filter(Boolean);
+
   return {
     headline: allDone
       ? total === 1
@@ -143,6 +151,9 @@ export function summarize(shots: Shot[]) {
     rest: work.length
       ? `${todo.length ? "Решта в роботі" : "У роботі"}: ${work.join(", ")}. Сторінку можна закрити, нічого не загубиться.`
       : "",
+    // Для вузького екрана: самі числа, щоб уміститися в один-два рядки.
+    short: allDone ? "Сцену можна монтувати" : counts.join(" · ") || "Поки що нічого не треба",
+    shortRest: work.length ? `У роботі: ${work.join(", ")}` : "",
     runAll: fresh.length ? `Згенерувати решту: ${fresh.length}` : null,
   };
 }

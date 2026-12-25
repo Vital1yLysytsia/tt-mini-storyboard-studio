@@ -31,6 +31,8 @@ body {
   background: #fff;
   color: var(--ink);
   font: 400 16px/1.5 "Onest Variable", system-ui, sans-serif;
+  /* Свій відгук на дотик є в кожної кнопки, сірий спалах браузера зайвий */
+  -webkit-tap-highlight-color: transparent;
 }
 
 button,
@@ -38,6 +40,7 @@ textarea,
 select {
   font: inherit;
   color: inherit;
+  touch-action: manipulation;
 }
 
 :focus-visible {
@@ -101,6 +104,10 @@ textarea[aria-invalid="true"] {
   padding: 28px 40px 56px;
 }
 
+.narrow-only {
+  display: none;
+}
+
 .muted {
   color: var(--muted);
 }
@@ -118,6 +125,7 @@ textarea[aria-invalid="true"] {
 
 /* Кнопки: головна, звичайна, тиха */
 .b {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -393,6 +401,7 @@ aside h2 {
 
 .segment {
   position: relative;
+  overflow: hidden;
   flex: 1 1 0;
   min-width: 0;
   height: 44px;
@@ -407,10 +416,11 @@ aside h2 {
   transition:
     background-color 0.25s,
     box-shadow 0.25s,
-    color 0.25s,
-    background-size 1s linear,
-    translate 0.25s var(--spring),
-    scale 0.3s var(--spring);
+    color 0.25s;
+}
+
+.segment span {
+  position: relative;
 }
 
 .segment.approved {
@@ -425,8 +435,22 @@ aside h2 {
 }
 
 .segment.generating {
-  background: linear-gradient(var(--accent-soft), var(--accent-soft)) left / var(--level) 100% no-repeat var(--quiet);
   color: var(--ink);
+}
+
+/* Заповнення під час генерації: рухається лише transform, тому нічого довкола не перемальовується */
+.fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent-soft);
+  transform: scaleY(var(--level));
+  transform-origin: bottom;
+  transition: transform 1s linear;
+}
+
+.segment .fill {
+  transform: scaleX(var(--level));
+  transform-origin: left;
 }
 
 /* Новий дубль у роботі, коли готова картинка вже є. Порожня лінія – ще чекає в черзі */
@@ -437,13 +461,20 @@ aside h2 {
   left: 16%;
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(var(--accent), var(--accent)) left / var(--level) 100% no-repeat #a9c1ff;
-  transition: background-size 1s linear;
+  overflow: hidden;
+  background: #a9c1ff;
+}
+
+.segment-take .fill {
+  background: var(--accent);
 }
 
 .segment.approved .segment-take {
-  background-color: #6f97ff;
-  background-image: linear-gradient(#fff, #fff);
+  background: #6f97ff;
+}
+
+.segment.approved .segment-take .fill {
+  background: #fff;
 }
 
 .segment.failed {
@@ -497,13 +528,7 @@ aside h2 {
   overflow: hidden;
   border-radius: 14px;
   background: var(--quiet);
-  transition:
-    box-shadow 0.25s,
-    background-size 1s linear;
-}
-
-.frame.generating {
-  background: linear-gradient(var(--accent-soft), var(--accent-soft)) bottom / 100% var(--level) no-repeat var(--quiet);
+  transition: box-shadow 0.25s;
 }
 
 .frame.failed {
@@ -530,11 +555,17 @@ aside h2 {
   cursor: zoom-in;
 }
 
+.frame-open[hidden] {
+  visibility: hidden;
+}
+
 .frame-open:focus-visible {
   outline-offset: -3px;
 }
 
 .picture {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -546,6 +577,11 @@ aside h2 {
 
 .picture.loading {
   opacity: 0;
+}
+
+/* Не display: none, щоб картинка вже була готова до показу */
+.picture[hidden] {
+  visibility: hidden;
 }
 
 .message {
@@ -701,9 +737,14 @@ aside h2 {
   margin-right: -10px;
 }
 
+/* Висоту тексту задає найдовший у рядку: результати генерації її не міняють */
+.card {
+  display: flex;
+  flex-direction: column;
+}
+
 .card-text {
-  height: 102px;
-  overflow: hidden;
+  flex: 1;
   font-size: 14px;
   line-height: 20px;
 }
@@ -734,23 +775,33 @@ aside h2 {
 }
 
 .card-actions {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 44px 44px;
   gap: 4px;
-  height: 92px;
-  margin-top: 8px;
+  margin-top: 12px;
 }
 
 .card-actions .b {
+  width: 100%;
   padding: 0 4px;
 }
 
 .card-actions p {
-  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 18px;
   text-align: center;
   color: var(--muted);
+}
+
+.card-actions .done {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent-strong);
 }
 
 /* Вікна поверх дошки */
@@ -999,14 +1050,20 @@ button svg,
 /* Відгук на дотик: коротко, лише там, де вона щось робить */
 @media (prefers-reduced-motion: no-preference) {
   .b:active,
-  .segment:active,
   .takes button:not(:disabled):active {
-    scale: 0.95;
+    scale: 0.96;
     transition-duration: 0.08s;
   }
 
   .wide:active {
     scale: 0.98;
+  }
+
+  /* Зменшена кнопка не має вислизати з-під пальця, якщо натиснули біля краю */
+  .b:active::after {
+    position: absolute;
+    inset: -4px -10px;
+    content: "";
   }
 
   .select select:open ~ svg {
@@ -1043,10 +1100,11 @@ button svg,
 /* Наведення є лише в миші: на телефоні воно б залипало після дотику */
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .segment:hover {
-    translate: 0 -2px;
+    filter: brightness(0.95);
   }
 
-  .frame-open:hover .picture {
+  /* На всій рамці, щоб картинка не смикалася, коли курсор переходить на перемикач дублів */
+  .frame:has(.frame-open):hover .picture {
     scale: 1.03;
   }
 
@@ -1123,66 +1181,245 @@ button svg,
 }
 
 @media (max-width: 1000px) {
-  .two,
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cast {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+
+  .dlg {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+
+@media (max-width: 840px) {
+  /* Щоб кнопка, на яку перейшли з клавіатури, не ховалася під підсумком */
+  html:has(.summary) {
+    scroll-padding-bottom: 130px;
+  }
+
+  .page {
+    padding: 20px 24px 40px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px 16px;
+  }
+
+  .wide-only {
+    display: none;
+  }
+
+  .narrow-only {
+    display: block;
+  }
+
+  /* Підсумок і головна кнопка завжди під рукою внизу, а картки починаються одразу під смужкою */
+  .page:has(.summary) {
+    padding-bottom: 150px;
+  }
+
+  .summary {
+    position: fixed;
+    z-index: 1;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    align-items: center;
+    gap: 10px 20px;
+    min-height: 0;
+    margin: 0;
+    padding: 12px 24px max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid #e3e5ea;
+    background: #fff;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .summary p {
+    flex: 1 1 240px;
+  }
+
+  .summary p > span {
+    display: block;
+  }
+
+  .summary .b {
+    flex: 0 1 auto;
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .timeline {
+    margin-bottom: 24px;
+  }
+
+  /* Низ екрана зайнятий підсумком */
+  .offline {
+    top: 12px;
+    bottom: auto;
+  }
+}
+
+@media (max-width: 720px) {
   .dlg {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 840px) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .summary {
-    min-height: 104px;
-  }
-}
-
-@media (max-width: 640px) {
+@media (max-width: 560px) {
   h1 {
     font-size: 28px;
   }
 
   .page {
-    padding: 20px 16px 40px;
+    padding: 16px 16px 32px;
+  }
+
+  .brand {
+    margin-bottom: 20px;
+  }
+
+  .scene-text {
+    height: 240px;
+    padding: 14px 16px;
+  }
+
+  .scene-actions .b {
+    width: 100%;
+  }
+
+  .initial {
+    width: 48px;
+    height: 48px;
+    font-size: 19px;
+  }
+
+  /* Завжди один рядок: інакше картки зсувалися б, коли після запуску заголовок коротшає */
+  .board-head + h1 {
+    margin: 12px 0 14px;
+    font-size: min(28px, 6.6vw);
+    white-space: nowrap;
   }
 
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px 12px;
+    gap: 24px 12px;
   }
 
-  .segment span {
+  /* На числа місця немає, тож це просто смужка прогресу. Натискати можна й трохи повз неї */
+  .timeline {
+    gap: 3px;
+    margin-bottom: 20px;
+  }
+
+  .segment,
+  .segment.ready {
+    overflow: visible;
+    height: 12px;
+    border-radius: 4px;
+    box-shadow: none;
+  }
+
+  .segment::after {
+    position: absolute;
+    inset: -14px -1px;
+    content: "";
+  }
+
+  .segment > span {
     display: none;
   }
 
+  .segment.ready,
+  .segment > .fill {
+    background: #a9c1ff;
+  }
+
+  .segment > .fill {
+    border-radius: 4px;
+  }
+
+  .segment.failed {
+    background: #f0956a;
+  }
+
+  .segment.new {
+    background: #e3e5ea;
+    box-shadow: none;
+  }
+
+  .segment-take {
+    right: 3px;
+    bottom: 4px;
+    left: 3px;
+    background: #fff;
+  }
+
   .summary {
-    min-height: 154px;
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom));
   }
 
-  .overlay {
+  .summary .b {
+    width: 100%;
+  }
+
+  /* Вікно шота на весь екран, заголовок із кнопками лишається згори */
+  .overlay:not(:has(.ask)) {
+    padding: 0;
+    background: #fff;
+  }
+
+  .sheet:not(.ask) {
+    min-height: 100%;
+    padding: 0 16px 24px;
+    border-radius: 0;
+  }
+
+  .sheet-head {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    margin: 0 -16px 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #e3e5ea;
+    background: #fff;
+  }
+
+  .sheet-head h2 {
+    font-size: 22px;
+  }
+
+  .overlay:has(.ask) {
     padding: 16px;
   }
 
-  .sheet {
-    padding: 16px;
+  .ask {
+    padding: 20px;
+  }
+
+  .form {
+    gap: 14px;
+  }
+
+  /* Менше 16 px, і iPhone сам наближає сторінку, коли торкаєшся поля */
+  .select select {
+    font-size: 16px;
+  }
+
+  .form textarea {
+    height: auto;
+    min-height: 76px;
+    field-sizing: content;
   }
 
   .take-list {
-    gap: 20px 16px;
-  }
-
-  .take-list .message-text {
-    font-size: 15px;
-  }
-
-  .take-list .message-hint {
-    font-size: 13px;
-  }
-
-  .take-list .message {
-    inset: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
   }
 }
 
@@ -1193,6 +1430,7 @@ button svg,
   }
 
   .segment,
+  .fill,
   .frame,
   .picture {
     transition: none !important;

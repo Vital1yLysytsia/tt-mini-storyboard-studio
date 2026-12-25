@@ -1,14 +1,14 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useState } from "react";
 import type { Shot, Take } from "../../../shared/types.ts";
 import {
   activeTake,
-  fillLevel,
   isReady,
   stateNames,
   stateOf,
   takeMessage,
 } from "../logic/board.ts";
 import { formatNumber } from "../logic/words.ts";
+import { Fill } from "./Fill.tsx";
 import { Icon } from "./Icon.tsx";
 import { Picture } from "./Picture.tsx";
 import { TakeSwitch } from "./TakeSwitch.tsx";
@@ -28,27 +28,18 @@ type Props = {
   onGenerate: () => void;
 };
 
-const DOUBLE_CLICK_MS = 500;
-
 export function ShotCard(props: Props) {
   const { shot, shown, queue, now, inWork, speaker, error, unsaved, onOpen, onChoose, onApprove, onGenerate } = props;
   const state = stateOf(shot);
   const active = activeTake(shot);
   const picture = shown && isReady(shown) ? shown : undefined;
   const message = shown && !isReady(shown) && takeMessage(shown, queue, now, inWork);
-  const level = shown?.status === "generating" ? fillLevel(shown.startedAt, now) : 0;
   // Рамка й позначка описують дубль, який на екрані, а не шот загалом.
   const view = !shown ? "new" : shown.id === shot.approvedTakeId ? "approved" : shown.status;
 
-  // Після «Апрув» на його місце стає «Згенерувати ще раз»: другий клік подвійного не має її натиснути.
-  const approvedAt = useRef(0);
   // Галочка малюється лише у відповідь на натискання, а не щоразу, коли відкривається дошка.
   const [fresh, setFresh] = useState(false);
-  const generate = () => {
-    if (Date.now() - approvedAt.current > DOUBLE_CLICK_MS) onGenerate();
-  };
   const approve = (takeId: string) => {
-    approvedAt.current = Date.now();
     setFresh(true);
     onApprove(takeId);
   };
@@ -57,12 +48,23 @@ export function ShotCard(props: Props) {
     onChoose(takeId);
   };
 
+  const ready = shot.takes.filter(isReady);
+  const generate = (
+    <button className={picture ? "b b3" : "b b2"} onClick={onGenerate}>
+      {state === "new" ? "Згенерувати" : "Згенерувати ще раз"}
+    </button>
+  );
+
   return (
-    <article aria-label={`Шот ${shot.n}, ${stateNames[state].toLowerCase()}`}>
-      <div className={`frame ${view}`} style={{ "--level": `${level}%` } as CSSProperties}>
-        {picture && (
-          <button className="frame-open" onClick={onOpen} aria-label={`Відкрити шот ${shot.n}`}>
-            <Picture key={picture.id} src={picture.imageUrl} alt="" />
+    <article className="card" aria-label={`Шот ${shot.n}, ${stateNames[state].toLowerCase()}`}>
+      <div className={`frame ${view}`}>
+        {shown && <Fill key={shown.id} take={shown} now={now} />}
+        {/* Усі картинки вже на місці, видно одну: інакше після кожного перемикання рамка блимала б порожньою. */}
+        {ready.length > 0 && (
+          <button className="frame-open" onClick={onOpen} hidden={!picture} aria-label={`Відкрити шот ${shot.n}`}>
+            {ready.map((take) => (
+              <Picture key={take.id} src={take.imageUrl} alt="" hidden={take !== picture} />
+            ))}
           </button>
         )}
         {message && (
@@ -82,7 +84,7 @@ export function ShotCard(props: Props) {
             {stateNames[view]}
           </span>
         )}
-        {shown && shot.takes.length > 1 && shot.takes.some(isReady) && (
+        {shown && shot.takes.length > 1 && ready.length > 0 && (
           <TakeSwitch shot={shot} shown={shown} onChoose={choose} />
         )}
       </div>
@@ -110,19 +112,32 @@ export function ShotCard(props: Props) {
           </>
         )}
       </div>
+      {/* Два рядки, у кожного своє місце: після «Апрув» інша кнопка не має опинитися під пальцем. */}
       <div className="card-actions">
-        {picture && shot.approvedTakeId !== picture.id && (
-          <button className="b b1" onClick={() => approve(picture.id)}>
-            Апрув
-          </button>
-        )}
-        {!active && (
-          <button className={picture ? "b b3" : "b b2"} onClick={generate}>
-            {state === "new" ? "Згенерувати" : "Згенерувати ще раз"}
-          </button>
-        )}
-        {active && active !== shown && (
-          <p>{active.status === "generating" ? "Новий дубль генерується" : "Новий дубль у черзі"}</p>
+        {ready.length === 0 ? (
+          !active && generate
+        ) : (
+          <>
+            <div>
+              {picture &&
+                (view === "approved" ? (
+                  <p className="done">
+                    <Icon name="approved" size={18} width={2.2} />
+                    Апрувнуто
+                  </p>
+                ) : (
+                  <button className="b b1" onClick={() => approve(picture.id)}>
+                    Апрув
+                  </button>
+                ))}
+            </div>
+            <div>
+              {!active && generate}
+              {active && active !== shown && (
+                <p>{active.status === "generating" ? "Новий дубль генерується" : "Новий дубль у черзі"}</p>
+              )}
+            </div>
+          </>
         )}
       </div>
     </article>

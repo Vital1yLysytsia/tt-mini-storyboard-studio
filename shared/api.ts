@@ -1,0 +1,41 @@
+import { z } from "zod";
+import { ShotDraft } from "./types.ts";
+
+/**
+ * Домовленість між сторінкою і сервером.
+ * Кожна дія одразу повертає Board цілком, помилка повертає ApiError:
+ * 400 – запит не тієї форми, 404 – немає такого шота чи дубля,
+ * 409 – зараз не можна (сцену вже ділимо, дубль ще не готовий), 422 – порушено правило шота.
+ */
+export const routes = {
+  /** GET: дошка зараз. DELETE: нова сцена, дошка стає порожньою. */
+  board: "/api/board",
+  /** GET: SSE, подія без назви, data – Board у JSON. Перша одразу після з'єднання, далі після кожної зміни. */
+  events: "/api/events",
+  /**
+   * POST SplitRequest: розділити сцену. Не чекає на AI: повертає дошку зі scene.status = "splitting",
+   * а "ready" чи "failed" приходить подією. Після "failed" можна надіслати знову.
+   */
+  scene: "/api/scene",
+  /** POST: поставити в чергу всі шоти без жодного дубля. */
+  generateAll: "/api/takes",
+  /** PATCH ShotEdit: змінити опис шота. Готових дублів і апруву не чіпає. */
+  shot: (id: string) => `/api/shots/${id}`,
+  /** POST: «Згенерувати ще раз». Якщо дубль шота вже чекає чи генерується, нічого не додає. */
+  takes: (id: string) => `/api/shots/${id}/takes`,
+  /** PUT ApproveRequest: «Апрув». Лише для готового дубля. */
+  approved: (id: string) => `/api/shots/${id}/approved`,
+} as const;
+
+export const SplitRequest = z.object({ text: z.string().trim().min(1) });
+export type SplitRequest = z.infer<typeof SplitRequest>;
+
+export const ShotEdit = ShotDraft.pick({ action: true, duration: true, line: true }).partial();
+export type ShotEdit = z.infer<typeof ShotEdit>;
+
+export const ApproveRequest = z.object({ takeId: z.string() });
+export type ApproveRequest = z.infer<typeof ApproveRequest>;
+
+/** message показуємо Ані як є, тому без технічних слів. */
+export const ApiError = z.object({ message: z.string() });
+export type ApiError = z.infer<typeof ApiError>;

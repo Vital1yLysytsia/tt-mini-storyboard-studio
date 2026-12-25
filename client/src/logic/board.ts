@@ -1,0 +1,166 @@
+import { MAX_GENERATION_SECONDS, MAX_PARALLEL } from "../../../shared/rules.ts";
+import type { Problem, Shot, Take } from "../../../shared/types.ts";
+import { formatNumber, joinList, plural, shotsCount } from "./words.ts";
+
+export type ShotState = "approved" | "ready" | "generating" | "queued" | "failed" | "new";
+export type ReadyTake = Extract<Take, { status: "ready" }>;
+
+export const stateNames: Record<ShotState, string> = {
+  approved: "Апрувнуто",
+  ready: "Готово",
+  generating: "Генерується",
+  queued: "Чекає",
+  failed: "Помилка",
+  new: "Новий",
+};
+
+export const isReady = (take: Take): take is ReadyTake => take.status === "ready";
+
+/** Дубль, який зараз у роботі. Сервер не дає запустити другий, тому він щонайбільше один. */
+export const activeTake = (shot: Shot): Take | undefined =>
+  shot.takes.find((take) => take.status === "generating" || take.status === "queued");
+
+/** Готова картинка важливіша за новий дубль у роботі: з нею вже можна щось робити. */
+export function stateOf(shot: Shot): ShotState {
+  if (shot.approvedTakeId) return "approved";
+  if (shot.takes.some(isReady)) return "ready";
+  const active = activeTake(shot);
+  if (active) return active.status;
+  return shot.takes.length ? "failed" : "new";
+}
+
+/** Який дубль показати на картці: обраний Анею, інакше апрувнутий, інакше перший готовий. */
+export function shownTake(shot: Shot, chosenId?: string): ReadyTake | undefined {
+  const ready = shot.takes.filter(isReady);
+  return ready.find((t) => t.id === chosenId) ?? ready.find((t) => t.id === shot.approvedTakeId) ?? ready[0];
+}
+
+/** Id дублів у черзі по порядку. Час може збігтися до мілісекунди, тоді вирішує порядок шотів. */
+export const queueOrder = (shots: Shot[]): string[] =>
+  shots
+    .flatMap((shot) => shot.takes)
+    .filter((take) => take.status === "queued")
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    .map((take) => take.id);
+
+export const secondsSince = (startedAt: string, now: number): number =>
+  Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
+
+/** Наскільки заповнити смужку, у відсотках. */
+export const fillLevel = (startedAt: string, now: number): number =>
+  Math.min(100, (secondsSince(startedAt, now) / MAX_GENERATION_SECONDS) * 100);
+
+/** Дубль зроблено (чи робиться) за описом, який відтоді змінили. */
+export function isStale(shot: Shot, take: Take): boolean {
+  if (take.status !== "ready" && take.status !== "generating") return false;
+  const { source } = take;
+  return (
+    source.action !== shot.action ||
+    source.duration !== shot.duration ||
+    source.line?.text !== shot.line?.text ||
+    source.line?.speaker !== shot.line?.speaker
+  );
+}
+
+/** Що написати на місці картинки, поки її немає. */
+export function takeMessage(take: Exclude<Take, ReadyTake>, queue: string[], now: number, othersInWork: boolean) {
+  switch (take.status) {
+    case "generating": {
+      const seconds = secondsSince(take.startedAt, now);
+      const late = seconds > MAX_GENERATION_SECONDS;
+      return { head: `${seconds} с`, hint: late ? "ще трохи" : `буває до ${MAX_GENERATION_SECONDS} с` };
+    }
+    case "queued":
+      return { head: `${queue.indexOf(take.id) + 1}-й`, hint: "у черзі" };
+    case "failed":
+      return {
+        head: "Картинка не вийшла",
+        hint: othersInWork ? "Таке буває. Решта шотів генерується далі" : "Таке буває. Спробуй ще раз",
+      };
+  }
+}
+
+/** Апрув видно одразу, ще до відповіді сервера. */
+export const withApprovals = (shots: Shot[], approving: Record<string, string>): Shot[] =>
+  shots.map((shot) => ({ ...shot, approvedTakeId: approving[shot.id] ?? shot.approvedTakeId }));
+
+const MAX_LISTED = 5;
+
+/** «шот 4», «шоти 4 і 5», а коли їх багато – «7 шотів», щоб речення не розросталось. */
+const nameShots = (ns: number[]): string =>
+  ns.length > MAX_LISTED ? shotsCount(ns.length) : `${ns.length > 1 ? "шоти" : "шот"} ${joinList(ns)}`;
+
+/** Заголовок дошки і речення про те, що робити зараз. */
+export function summarize(shots: Shot[]) {
+  const total = shots.length;
+  const numbers = (state: ShotState) => shots.filter((s) => stateOf(s) === state).map((s) => s.n);
+  const ready = numbers("ready");
+  const failed = numbers("failed");
+  const fresh = numbers("new");
+  const approved = numbers("approved").length;
+
+  const takes = shots.flatMap((s) => s.takes);
+  const generating = takes.filter((t) => t.status === "generating").length;
+  const queued = takes.filter((t) => t.status === "queued").length;
+  const work = [
+    generating && `${generating} ${plural(generating, "генерується", "генеруються", "генеруються")}`,
+    queued && `${queued} ${plural(queued, "чекає", "чекають", "чекають")} у черзі`,
+  ].filter(Boolean);
+
+  if (fresh.length === total) {
+    return {
+      headline: `Сцену поділено на ${shotsCount(total)}`,
+      todo: "Переглянь описи, зміни, що не так, і запускай.",
+      rest:
+        total > MAX_PARALLEL
+          ? "Одночасно генеруються три шоти, решта чекає своєї черги."
+          : `Одна картинка генерується до ${MAX_GENERATION_SECONDS} секунд.`,
+      runAll: total === 1 ? "Згенерувати шот" : `Згенерувати всі ${shotsCount(total)}`,
+    };
+  }
+
+  const allDone = approved === total;
+  const todo = [
+    allDone && "Сцену можна монтувати.",
+    ready.length && `${ready.length > 1 ? "Чекають" : "Чекає"} на твій апрув ${nameShots(ready)}.`,
+    failed.length &&
+      (failed.length > 1
+        ? `Не вийшли ${nameShots(failed)}, запусти їх ще раз.`
+        : `Не вийшов ${nameShots(failed)}, запусти його ще раз.`),
+    fresh.length && `Ще без картинки ${nameShots(fresh)}.`,
+  ].filter(Boolean);
+
+  return {
+    headline: allDone
+      ? total === 1
+        ? "Єдиний шот апрувнуто"
+        : `Усі ${shotsCount(total)} апрувнуто`
+      : `${approved} з ${total} ${plural(total, "шота", "шотів", "шотів")} апрувнуто`,
+    todo: todo.join(" ") || "Поки що від тебе нічого не треба.",
+    rest: work.length
+      ? `${todo.length ? "Решта в роботі" : "У роботі"}: ${work.join(", ")}. Сторінку можна закрити, нічого не загубиться.`
+      : "",
+    runAll: fresh.length ? `Згенерувати решту: ${fresh.length}` : null,
+  };
+}
+
+export function lengthLabel(shots: Shot[]): string {
+  const seconds = Math.round(shots.reduce((sum, s) => sum + s.duration, 0) * 10) / 10;
+  return `${shotsCount(shots.length)}, ${formatNumber(seconds)} ${plural(seconds, "секунда", "секунди", "секунд")}`;
+}
+
+/** Заголовок над поясненнями, чому сцену не вдалося розділити. */
+export function problemsTitle(problems: Problem[]): string {
+  const count = new Set(problems.map((p) => p.shot)).size;
+  if (problems.some((p) => p.shot === null)) return "Ось що завадило";
+  if (count === 1) return "Один шот так і не склався";
+  const words: Record<number, string> = { 2: "Два", 3: "Три", 4: "Чотири" };
+  return `${words[count] ?? count} ${plural(count, "шот", "шоти", "шотів")} так і не склалися`;
+}
+
+/** Початок (до крапки чи двокрапки) виділяємо, решта звичайним текстом. */
+export function splitProblem({ shot, message }: Problem): { lead: string; rest: string } {
+  const [, lead = message, rest = ""] = message.match(/^(.+?[.!?:])\s+(.+)$/s) ?? [];
+  const named = shot === null || /^шот\s+\d/i.test(message);
+  return { lead: named ? lead : `Шот ${shot}. ${lead}`, rest };
+}

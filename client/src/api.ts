@@ -1,4 +1,4 @@
-import { ApiError, routes, type ApproveRequest, type ShotEdit, type SplitRequest } from "../../shared/api.ts";
+import { ApiError, routes, type ApproveAllRequest, type ApproveRequest, type ShotEdit, type SplitRequest } from "../../shared/api.ts";
 import { Board } from "../../shared/types.ts";
 
 const OFFLINE = "Немає зв’язку. Спробуй ще раз за кілька секунд.";
@@ -30,3 +30,5 @@ export const editShot = (id: string, edit: ShotEdit) => request("PATCH", routes.
 export const generateTake = (id: string) => request("POST", routes.takes(id));
 export const approveTake = (id: string, takeId: string) =>
   request("PUT", routes.approved(id), { takeId } satisfies ApproveRequest);
+export const approveTakes = (approvals: ApproveAllRequest["approvals"]) =>
+  request("PUT", routes.approvedAll, { approvals } satisfies ApproveAllRequest);

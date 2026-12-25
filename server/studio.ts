@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import type { ApproveAllRequest } from "../shared/api.ts";
 import type { Board, Shot, Take } from "../shared/types.ts";
 import type { Ai } from "./ai.ts";
 import { checkShot } from "./checks.ts";
@@ -97,13 +98,16 @@ export class Studio {
     });
   }
 
-  approve(shotId: string, takeId: string): Board {
+  /** Або всі, або жодного: якщо хоч один дубль не підходить, дошка лишається як була. */
+  approve(approvals: ApproveAllRequest["approvals"]): Board {
     return this.store.update((board) => {
-      const shot = findShot(board, shotId);
-      const take = shot.takes.find((t) => t.id === takeId);
-      if (!take) throw new Refusal("notFound", "Цього дубля вже немає на дошці.");
-      if (take.status !== "ready") throw new Refusal("notNow", "Апрувнути можна лише готовий дубль.");
-      shot.approvedTakeId = takeId;
+      for (const { shotId, takeId } of approvals) {
+        const shot = findShot(board, shotId);
+        const take = shot.takes.find((t) => t.id === takeId);
+        if (!take) throw new Refusal("notFound", "Цього дубля вже немає на дошці.");
+        if (take.status !== "ready") throw new Refusal("notNow", "Затвердити можна лише готовий дубль.");
+        shot.approvedTakeId = takeId;
+      }
     });
   }
 

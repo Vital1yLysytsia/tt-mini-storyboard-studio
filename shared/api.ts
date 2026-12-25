@@ -19,12 +19,14 @@ export const routes = {
   scene: "/api/scene",
   /** POST: поставити в чергу всі шоти без жодного дубля. */
   generateAll: "/api/takes",
-  /** PATCH ShotEdit: змінити опис шота. Готових дублів і апруву не чіпає. */
+  /** PATCH ShotEdit: змінити опис шота. Готових дублів і затвердження не чіпає. */
   shot: (id: string) => `/api/shots/${id}`,
   /** POST: «Згенерувати ще раз». Якщо дубль шота вже чекає чи генерується, нічого не додає. */
   takes: (id: string) => `/api/shots/${id}/takes`,
-  /** PUT ApproveRequest: «Апрув». Лише для готового дубля. */
+  /** PUT ApproveRequest: «Затвердити». Лише для готового дубля. */
   approved: (id: string) => `/api/shots/${id}/approved`,
+  /** PUT ApproveAllRequest: затвердити кілька шотів одразу. Або всі, або жодного. */
+  approvedAll: "/api/approved",
 } as const;
 
 /** Де сторінка бере картинки, які зберіг сервер. */
@@ -38,6 +40,9 @@ export type ShotEdit = z.infer<typeof ShotEdit>;
 
 export const ApproveRequest = z.object({ takeId: z.string() });
 export type ApproveRequest = z.infer<typeof ApproveRequest>;
+
+export const ApproveAllRequest = z.object({ approvals: z.array(z.object({ shotId: z.string(), takeId: z.string() })).min(1) });
+export type ApproveAllRequest = z.infer<typeof ApproveAllRequest>;
 
 /** message показуємо Ані як є, тому без технічних слів. */
 export const ApiError = z.object({ message: z.string() });

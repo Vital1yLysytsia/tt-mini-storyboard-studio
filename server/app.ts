@@ -1,6 +1,6 @@
 import express, { type ErrorRequestHandler, type Response } from "express";
 import type { z } from "zod";
-import { ApproveRequest, SplitRequest, imageRoute, routes, type ApiError } from "../shared/api.ts";
+import { ApproveAllRequest, ApproveRequest, SplitRequest, imageRoute, routes, type ApiError } from "../shared/api.ts";
 import type { Board } from "../shared/types.ts";
 import { LooseShotEdit, Refusal, type Studio } from "./studio.ts";
 
@@ -34,7 +34,10 @@ export function createApp(studio: Studio, imagesFolder: string) {
   app.post(routes.generateAll, (_req, res) => send(res, studio.generateAll()));
   app.patch<{ id: string }>(routes.shot(":id"), (req, res) => send(res, studio.edit(req.params.id, read(LooseShotEdit, req.body))));
   app.post<{ id: string }>(routes.takes(":id"), (req, res) => send(res, studio.generateAgain(req.params.id)));
-  app.put<{ id: string }>(routes.approved(":id"), (req, res) => send(res, studio.approve(req.params.id, read(ApproveRequest, req.body).takeId)));
+  app.put<{ id: string }>(routes.approved(":id"), (req, res) =>
+    send(res, studio.approve([{ shotId: req.params.id, takeId: read(ApproveRequest, req.body).takeId }])),
+  );
+  app.put(routes.approvedAll, (req, res) => send(res, studio.approve(read(ApproveAllRequest, req.body).approvals)));
 
   // Картинка дубля ніколи не змінюється, тож браузер може не питати про неї вдруге.
   app.use(imageRoute(""), express.static(imagesFolder, { index: false, immutable: true, maxAge: "1y" }));

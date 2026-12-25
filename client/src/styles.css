@@ -515,6 +515,13 @@ aside h2 {
   font-size: 17px;
 }
 
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--ink);
+}
+
 /* Картки шотів: усі висоти сталі */
 .grid {
   display: grid;
@@ -1175,8 +1182,27 @@ button svg,
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .summary {
-    min-height: 82px;
+  /* Поруч із кнопками довгий текст переносився б і зсував картки, тому тут самі числа */
+  .wide-only {
+    display: none;
+  }
+
+  .narrow-only {
+    display: block;
+  }
+
+  .summary p > span {
+    display: block;
+  }
+
+  .summary p {
+    flex-basis: 300px;
+    font-size: 16px;
+  }
+
+  .summary .b {
+    padding: 0 16px;
+    font-size: 16px;
   }
 }
 
@@ -1210,14 +1236,6 @@ button svg,
     gap: 28px 16px;
   }
 
-  .wide-only {
-    display: none;
-  }
-
-  .narrow-only {
-    display: block;
-  }
-
   /* Підсумок і головна кнопка завжди під рукою внизу, а картки починаються одразу під смужкою */
   .page:has(.summary) {
     padding-bottom: 150px;
@@ -1242,10 +1260,6 @@ button svg,
 
   .summary p {
     flex: 1 1 240px;
-  }
-
-  .summary p > span {
-    display: block;
   }
 
   .summary .b {
@@ -1364,8 +1378,13 @@ button svg,
     padding: 10px 16px max(10px, env(safe-area-inset-bottom));
   }
 
-  .summary .b {
+  .summary-actions {
     width: 100%;
+  }
+
+  .summary .b {
+    flex: 1 1 auto;
+    padding: 0 10px;
   }
 
   /* Вікно шота на весь екран, заголовок із кнопками лишається згори */

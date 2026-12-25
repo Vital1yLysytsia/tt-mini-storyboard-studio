@@ -9,6 +9,7 @@ import {
   secondsSince,
   shownTake,
   splitProblem,
+  toApprove,
   stateOf,
   summarize,
   withApprovals,
@@ -61,7 +62,7 @@ describe("стан шота", () => {
     expect(stateOf(approvedShot(1))).toBe("approved");
   });
 
-  it("апрув видно ще до відповіді сервера", () => {
+  it("затвердження видно ще до відповіді сервера", () => {
     const ready = take("ready");
     const [shown] = withApprovals([shot(1, [ready])], { s1: ready.id });
     expect(stateOf(shown!)).toBe("approved");
@@ -84,7 +85,7 @@ describe("який дубль видно на картці", () => {
     expect(shownTake(shot(1, [first, failed]))).toBe(first);
   });
 
-  it("апрувнутий, якщо вона не обрала інший", () => {
+  it("затверджений, якщо вона не обрала інший", () => {
     const [first, second] = [take("ready"), take("ready")];
     expect(shownTake(shot(1, [first, second], second))).toBe(second);
     expect(shownTake(shot(1, [first, second], second), first.id)).toBe(first);
@@ -92,6 +93,16 @@ describe("який дубль видно на картці", () => {
 
   it("нічого, поки дублів немає", () => {
     expect(shownTake(shot(1, []))).toBeUndefined();
+  });
+});
+
+describe("затвердити всі", () => {
+  it("бере картинки, які видно, і не чіпає затверджені, невдалі та ті, що в роботі", () => {
+    const [first, second] = [take("ready"), take("ready")];
+    const shots = [shot(1, [first, second]), approvedShot(2), shot(3, [take("failed")]), shot(4, [take("ready"), take("generating")]), shot(5)];
+    const id = shots[0]!.id;
+    expect(toApprove(shots, {})).toEqual([{ shotId: id, takeId: second.id }]);
+    expect(toApprove(shots, { [id]: first.id })).toEqual([{ shotId: id, takeId: first.id }]);
   });
 });
 
@@ -143,16 +154,22 @@ describe("речення вгорі дошки", () => {
       shot(3, [take("ready"), take("queued")]),
       shot(4, [take("failed")]),
       shot(5, [take("generating")]),
-      shot(6),
     ]);
-    expect(text.headline).toBe("1 з 6 шотів апрувнуто");
-    expect(text.todo).toBe(
-      "Чекають на твій апрув шоти 2 і 3. Не вийшов шот 4, запусти його ще раз. Ще без картинки шот 6.",
-    );
+    expect(text.headline).toBe("1 з 5 шотів затверджено");
+    expect(text.todo).toBe("Чекають на твоє затвердження шоти 2 і 3. Не вийшов шот 4, запусти його ще раз.");
     expect(text.rest).toBe(
       "Решта в роботі: 1 генерується, 1 чекає у черзі. Сторінку можна закрити, нічого не загубиться.",
     );
-    expect(text.runAll).toBe("Згенерувати решту: 1");
+    expect(text.runAll).toBeNull();
+  });
+
+  it("коли поруч дві кнопки, лишає самі числа", () => {
+    const text = summarize([shot(1, [take("ready")]), shot(2, [take("ready")]), shot(3, [take("generating")]), shot(4)]);
+    expect(text).toMatchObject({
+      todo: "Готові: 2 · Без картинки: 1",
+      rest: "У роботі: 1 генерується",
+      runAll: "Згенерувати решту: 1",
+    });
   });
 
   it("коли все в роботі, нічого від неї не просить", () => {
@@ -163,13 +180,13 @@ describe("речення вгорі дошки", () => {
   });
 
   it("довгий перелік замінює числом", () => {
-    expect(summarize(many(7, (n) => shot(n, [take("ready")]))).todo).toBe("Чекають на твій апрув 7 шотів.");
+    expect(summarize(many(7, (n) => shot(n, [take("ready")]))).todo).toBe("Чекають на твоє затвердження 7 шотів.");
   });
 
-  it("усе апрувнуто", () => {
+  it("усе затверджено", () => {
     const text = summarize(many(12, approvedShot));
-    expect(text).toMatchObject({ headline: "Усі 12 шотів апрувнуто", todo: "Сцену можна монтувати.", rest: "" });
-    expect(summarize([approvedShot(1)]).headline).toBe("Єдиний шот апрувнуто");
+    expect(text).toMatchObject({ headline: "Усі 12 шотів затверджено", todo: "Сцену можна монтувати.", rest: "" });
+    expect(summarize([approvedShot(1)]).headline).toBe("Єдиний шот затверджено");
   });
 
   it("рахує тривалість сцени", () => {

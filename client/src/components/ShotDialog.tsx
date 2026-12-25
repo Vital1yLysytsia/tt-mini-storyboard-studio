@@ -97,7 +97,7 @@ export function ShotDialog(props: Props) {
 function takesTitle(shot: Shot): string {
   if (!shot.takes.length) return "Дублів ще немає";
   const approved = shot.takes.findIndex((t) => t.id === shot.approvedTakeId);
-  if (approved >= 0) return `Дубль ${approved + 1} апрувнуто`;
+  if (approved >= 0) return `Дубль ${approved + 1} затверджено`;
   return shot.takes.filter(isReady).length > 1 ? "Обери найкращий дубль" : "Дублі";
 }
 
@@ -132,7 +132,7 @@ function TakeTile({ shot, take, number, queue, now, inWork, onApprove }: TilePro
       {approved ? (
         <p className={fresh ? "approved-mark fresh" : "approved-mark"}>
           <Icon name="approved" size={18} width={2.2} />
-          Апрувнуто
+          Затверджено
         </p>
       ) : (
         isReady(take) && (
@@ -142,9 +142,9 @@ function TakeTile({ shot, take, number, queue, now, inWork, onApprove }: TilePro
               setFresh(true);
               onApprove();
             }}
-            aria-label={`Апрув, дубль ${number}`}
+            aria-label={`Затвердити, дубль ${number}`}
           >
-            Апрув
+            Затвердити
           </button>
         )
       )}

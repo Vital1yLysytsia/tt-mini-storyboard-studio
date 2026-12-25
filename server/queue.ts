@@ -32,7 +32,7 @@ export class Queue {
     const controller = new AbortController();
     this.running.set(takeId, controller);
 
-    // Знімок саме зараз: правки, зроблені під час очікування, вже враховано. Parse відкидає дублі й апрув.
+    // Знімок саме зараз: правки, зроблені під час очікування, вже враховано. Parse відкидає дублі й затвердження.
     const source = ShotDraft.parse(this.store.board.shots.find((shot) => shot.takes.some((take) => take.id === takeId)));
     this.replace(takeId, ({ id, createdAt }) => ({ id, createdAt, status: "generating", startedAt: new Date().toISOString(), source }));
 

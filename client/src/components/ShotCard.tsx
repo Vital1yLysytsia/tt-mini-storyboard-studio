@@ -112,7 +112,7 @@ export function ShotCard(props: Props) {
           </>
         )}
       </div>
-      {/* Два рядки, у кожного своє місце: після «Апрув» інша кнопка не має опинитися під пальцем. */}
+      {/* Два рядки, у кожного своє місце: після «Затвердити» інша кнопка не має опинитися під пальцем. */}
       <div className="card-actions">
         {ready.length === 0 ? (
           !active && generate
@@ -123,11 +123,11 @@ export function ShotCard(props: Props) {
                 (view === "approved" ? (
                   <p className="done">
                     <Icon name="approved" size={18} width={2.2} />
-                    Апрувнуто
+                    Затверджено
                   </p>
                 ) : (
                   <button className="b b1" onClick={() => approve(picture.id)}>
-                    Апрув
+                    Затвердити
                   </button>
                 ))}
             </div>

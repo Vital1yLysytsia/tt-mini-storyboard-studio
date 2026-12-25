@@ -55,7 +55,7 @@ export const Shot = ShotDraft.extend({
   id: z.string(),
   /** Лише додаються, старі не зникають. */
   takes: z.array(Take),
-  /** Одне поле на шот, тому двох апрувнутих дублів бути не може. */
+  /** Одне поле на шот, тому двох затверджених дублів бути не може. */
   approvedTakeId: z.string().nullable(),
 });
 export type Shot = z.infer<typeof Shot>;

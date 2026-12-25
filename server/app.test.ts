@@ -61,7 +61,7 @@ const split = async () => {
 };
 
 describe("дії Ані", () => {
-  it("від сцени до апруву і знову до порожньої дошки", async () => {
+  it("від сцени до затвердження і знову до порожньої дошки", async () => {
     const [shot] = await split();
     await ok("POST", routes.generateAll);
     const takeId = store.board.shots[0]!.takes[0]!.id;
@@ -72,6 +72,20 @@ describe("дії Ані", () => {
     expect([again.takes.length, again.approvedTakeId]).toEqual([2, takeId]);
     expect((await ok("DELETE", routes.board)).shots).toEqual([]);
     expect(await ok("GET", routes.board)).toEqual(store.board);
+  });
+
+  it("затверджує всі одразу, а якщо один не готовий, то жодного", async () => {
+    await split();
+    const { shots } = await ok("POST", routes.generateAll);
+    const approvals = shots.slice(0, 2).map((shot) => ({ shotId: shot.id, takeId: shot.takes[0]!.id }));
+    const approved = () => store.board.shots.filter((shot) => shot.approvedTakeId).length;
+    await generation.finish(approvals[0]!.takeId);
+    await refused(409, "PUT", routes.approvedAll, { approvals });
+    expect(approved()).toBe(0);
+    await generation.finish(approvals[1]!.takeId);
+    await ok("PUT", routes.approvedAll, { approvals });
+    expect(approved()).toBe(2);
+    await refused(400, "PUT", routes.approvedAll, { approvals: [] });
   });
 
   it("відмовляє з правильним кодом", async () => {

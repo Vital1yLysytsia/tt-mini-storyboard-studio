@@ -1,7 +1,17 @@
 import { useEffect, useState } from "react";
 import type { Board } from "../../../shared/types.ts";
-import { approveTake, generateAll, generateTake, newScene } from "../api.ts";
-import { activeTake, lengthLabel, queueOrder, shownTake, stateOf, summarize, withApprovals } from "../logic/board.ts";
+import { approveTake, approveTakes, generateAll, generateTake, newScene } from "../api.ts";
+import {
+  activeTake,
+  lengthLabel,
+  queueOrder,
+  shownTake,
+  stateOf,
+  summarize,
+  toApprove,
+  withApprovals,
+} from "../logic/board.ts";
+import { shotsCount } from "../logic/words.ts";
 import { useActions } from "../useActions.ts";
 import type { Send } from "../useBoard.ts";
 import { useDrafts } from "../useDrafts.ts";
@@ -29,6 +39,7 @@ export function BoardScreen({ board, title, live, send }: Props) {
   const now = useNow(generating);
   const inWork = generating || queue.length > 0;
   const summary = summarize(shots);
+  const approvable = toApprove(shots, chosen);
   const open = shots.find((s) => s.id === openId);
 
   useEffect(() => {
@@ -49,7 +60,21 @@ export function BoardScreen({ board, title, live, send }: Props) {
       }
     });
 
-  // Тримаємо апрув, доки його не покаже сама дошка: якщо прибрати раніше, позначка на мить зникла б.
+  const approveAll = () =>
+    run("all", "approve", async () => {
+      const takes = Object.fromEntries(approvable.map(({ shotId, takeId }) => [shotId, takeId]));
+      // Закріплюємо те, що на екрані: саме це вона й затвердила.
+      setChosen((all) => ({ ...all, ...takes }));
+      setApproving((all) => ({ ...all, ...takes }));
+      try {
+        await send(() => approveTakes(approvable));
+      } catch (error) {
+        setApproving((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !(id in takes))));
+        throw error;
+      }
+    });
+
+  // Тримаємо затвердження, доки його не покаже сама дошка: якщо прибрати раніше, позначка на мить зникла б.
   useEffect(() => {
     setApproving((all) => {
       const left = Object.entries(all).filter(([id, takeId]) =>
@@ -110,10 +135,21 @@ export function BoardScreen({ board, title, live, send }: Props) {
           <b>{summary.short}</b>
           {errors.all ? <span className="error-text">{errors.all}</span> : summary.shortRest && <span>{summary.shortRest}</span>}
         </p>
-        {summary.runAll && (
-          <button className="b b1" onClick={generateRest}>
-            {summary.runAll}
-          </button>
+        {(approvable.length > 1 || summary.runAll) && (
+          <div className="summary-actions">
+            {approvable.length > 1 && (
+              <button className="b b2" onClick={approveAll}>
+                {approvable.length === shots.length
+                  ? `Затвердити всі ${shotsCount(shots.length)}`
+                  : `Затвердити готові: ${approvable.length}`}
+              </button>
+            )}
+            {summary.runAll && (
+              <button className="b b1" onClick={generateRest}>
+                {summary.runAll}
+              </button>
+            )}
+          </div>
         )}
       </div>
 

@@ -132,7 +132,7 @@ describe("збереження", () => {
     before.studio.generateAll();
     const [first, second, third, fourth] = before.started.concat(takesOf(before.store.board).slice(3).map((take) => take.id));
     await before.finish(first!);
-    before.studio.approve(before.shot(0).id, first!);
+    before.studio.approve([{ shotId: before.shot(0).id, takeId: first! }]);
     await before.store.flush();
 
     const generation = manualGenerate();

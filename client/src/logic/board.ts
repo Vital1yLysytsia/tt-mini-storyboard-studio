@@ -6,7 +6,7 @@ export type ShotState = "approved" | "ready" | "generating" | "queued" | "failed
 export type ReadyTake = Extract<Take, { status: "ready" }>;
 
 export const stateNames: Record<ShotState, string> = {
-  approved: "Апрувнуто",
+  approved: "Затверджено",
   ready: "Готово",
   generating: "Генерується",
   queued: "Чекає",
@@ -31,11 +31,22 @@ export function stateOf(shot: Shot): ShotState {
 
 /**
  * Який дубль показати на картці. Щойно запущений теж вважається обраним (див. BoardScreen).
- * Без вибору: апрувнутий, інакше той, що в роботі, інакше останній готовий, інакше просто останній.
+ * Без вибору: затверджений, інакше той, що в роботі, інакше останній готовий, інакше просто останній.
  */
 export function shownTake(shot: Shot, chosenId?: string): Take | undefined {
   const byId = (id?: string | null) => shot.takes.find((take) => take.id === id);
   return byId(chosenId) ?? byId(shot.approvedTakeId) ?? activeTake(shot) ?? shot.takes.findLast(isReady) ?? shot.takes.at(-1);
+}
+
+/**
+ * Що затвердить кнопка для всіх: шоти, де ще нічого не затверджено, а на картці видно готову картинку.
+ * Шот, на якому вона чекає новий дубль, не чіпаємо.
+ */
+export function toApprove(shots: Shot[], chosen: Record<string, string>) {
+  return shots.flatMap((shot) => {
+    const take = shot.approvedTakeId ? undefined : shownTake(shot, chosen[shot.id]);
+    return take && isReady(take) ? [{ shotId: shot.id, takeId: take.id }] : [];
+  });
 }
 
 /** Id дублів у черзі по порядку. Час може збігтися до мілісекунди, тоді вирішує порядок шотів. */
@@ -83,7 +94,7 @@ export function takeMessage(take: Exclude<Take, ReadyTake>, queue: string[], now
   }
 }
 
-/** Апрув видно одразу, ще до відповіді сервера. */
+/** Затвердження видно одразу, ще до відповіді сервера. */
 export const withApprovals = (shots: Shot[], approving: Record<string, string>): Shot[] =>
   shots.map((shot) => ({ ...shot, approvedTakeId: approving[shot.id] ?? shot.approvedTakeId }));
 
@@ -127,7 +138,7 @@ export function summarize(shots: Shot[]) {
   const allDone = approved === total;
   const todo = [
     allDone && "Сцену можна монтувати.",
-    ready.length && `${ready.length > 1 ? "Чекають" : "Чекає"} на твій апрув ${nameShots(ready)}.`,
+    ready.length && `${ready.length > 1 ? "Чекають" : "Чекає"} на твоє затвердження ${nameShots(ready)}.`,
     failed.length &&
       (failed.length > 1
         ? `Не вийшли ${nameShots(failed)}, запусти їх ще раз.`
@@ -136,24 +147,31 @@ export function summarize(shots: Shot[]) {
   ].filter(Boolean);
 
   const counts = [
-    ready.length && `Чекають на апрув: ${ready.length}`,
+    ready.length && `Готові: ${ready.length}`,
     failed.length && `Не вийшли: ${failed.length}`,
     fresh.length && `Без картинки: ${fresh.length}`,
   ].filter(Boolean);
 
+  const short = allDone ? "Сцену можна монтувати" : counts.join(" · ") || "Поки що нічого не треба";
+  const shortRest = work.length ? `У роботі: ${work.join(", ")}` : "";
+  // Поруч стоять дві кнопки, для речень місця немає: переносилися б і зсували картки.
+  const crowded = fresh.length > 0 && ready.length > 1;
+
   return {
     headline: allDone
       ? total === 1
-        ? "Єдиний шот апрувнуто"
-        : `Усі ${shotsCount(total)} апрувнуто`
-      : `${approved} з ${total} ${plural(total, "шота", "шотів", "шотів")} апрувнуто`,
-    todo: todo.join(" ") || "Поки що від тебе нічого не треба.",
-    rest: work.length
-      ? `${todo.length ? "Решта в роботі" : "У роботі"}: ${work.join(", ")}. Сторінку можна закрити, нічого не загубиться.`
-      : "",
+        ? "Єдиний шот затверджено"
+        : `Усі ${shotsCount(total)} затверджено`
+      : `${approved} з ${total} ${plural(total, "шота", "шотів", "шотів")} затверджено`,
+    todo: crowded ? short : todo.join(" ") || "Поки що від тебе нічого не треба.",
+    rest: crowded
+      ? shortRest
+      : work.length
+        ? `${todo.length ? "Решта в роботі" : "У роботі"}: ${work.join(", ")}. Сторінку можна закрити, нічого не загубиться.`
+        : "",
     // Для вузького екрана: самі числа, щоб уміститися в один-два рядки.
-    short: allDone ? "Сцену можна монтувати" : counts.join(" · ") || "Поки що нічого не треба",
-    shortRest: work.length ? `У роботі: ${work.join(", ")}` : "",
+    short,
+    shortRest,
     runAll: fresh.length ? `Згенерувати решту: ${fresh.length}` : null,
   };
 }

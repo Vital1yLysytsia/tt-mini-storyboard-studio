@@ -90,11 +90,11 @@ export function manualGenerate() {
         reject(new Error("зупинено"));
       });
     });
-  const finish = async (takeId: string, ok = true) => {
+  const finish = async (takeId: string, ok = true, url = `https://picsum.photos/seed/${takeId}/360/640`) => {
     const job = active.get(takeId);
     if (!job) throw new Error(`Дубль ${takeId} зараз не генерується`);
     active.delete(takeId);
-    if (ok) job.resolve(`https://picsum.photos/seed/${takeId}/360/640`);
+    if (ok) job.resolve(url);
     else job.reject(new Error("невдача"));
     await tick();
   };

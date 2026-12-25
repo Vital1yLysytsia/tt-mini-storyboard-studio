@@ -2,10 +2,11 @@ import express, { type ErrorRequestHandler, type Response } from "express";
 import type { z } from "zod";
 import { ApproveAllRequest, ApproveRequest, SplitRequest, imageRoute, routes, type ApiError } from "../shared/api.ts";
 import type { Board } from "../shared/types.ts";
+import { approvedPhotos } from "./photos.ts";
 import { LooseShotEdit, Refusal, type Studio } from "./studio.ts";
 
 const HEARTBEAT_MS = 15_000;
-const refusalStatus = { notFound: 404, notNow: 409, ruleBroken: 422 } as const;
+const refusalStatus = { notFound: 404, notNow: 409, ruleBroken: 422, unavailable: 502 } as const;
 const badRequest = "Не вдалося прочитати запит. Онови сторінку і спробуй ще раз.";
 
 /** Лише HTTP: розібрати запит, покликати Studio, віддати дошку. */
@@ -38,6 +39,10 @@ export function createApp(studio: Studio, imagesFolder: string) {
     send(res, studio.approve([{ shotId: req.params.id, takeId: read(ApproveRequest, req.body).takeId }])),
   );
   app.put(routes.approvedAll, (req, res) => send(res, studio.approve(read(ApproveAllRequest, req.body).approvals)));
+
+  app.get(routes.photos, async (_req, res) => {
+    res.type("zip").send(await approvedPhotos(studio.store.board, imagesFolder));
+  });
 
   // Картинка дубля ніколи не змінюється, тож браузер може не питати про неї вдруге.
   app.use(imageRoute(""), express.static(imagesFolder, { index: false, immutable: true, maxAge: "1y" }));

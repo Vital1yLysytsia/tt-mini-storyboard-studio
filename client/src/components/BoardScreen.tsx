@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Board } from "../../../shared/types.ts";
-import { approveTake, approveTakes, generateAll, generateTake, newScene } from "../api.ts";
+import { approveTake, approveTakes, downloadPhotos, generateAll, generateTake, newScene } from "../api.ts";
 import {
   activeTake,
   lengthLabel,
@@ -15,6 +15,7 @@ import { shotsCount } from "../logic/words.ts";
 import { useActions } from "../useActions.ts";
 import type { Send } from "../useBoard.ts";
 import { useDrafts } from "../useDrafts.ts";
+import { Icon } from "./Icon.tsx";
 import { NewSceneDialog } from "./NewSceneDialog.tsx";
 import { ShotCard } from "./ShotCard.tsx";
 import { ShotDialog } from "./ShotDialog.tsx";
@@ -30,6 +31,7 @@ export function BoardScreen({ board, title, live, send }: Props) {
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const { errors, run, clearErrors } = useActions();
   const drafts = useDrafts({ shots: board.shots, live, send, nameOf });
 
@@ -39,6 +41,7 @@ export function BoardScreen({ board, title, live, send }: Props) {
   const now = useNow(generating);
   const inWork = generating || queue.length > 0;
   const summary = summarize(shots);
+  const approvedCount = shots.filter((s) => s.approvedTakeId).length;
   const approvable = toApprove(shots, chosen);
   const open = shots.find((s) => s.id === openId);
 
@@ -103,6 +106,16 @@ export function BoardScreen({ board, title, live, send }: Props) {
       await send(generateAll);
     });
 
+  const download = () =>
+    run("all", "download", async () => {
+      setDownloading(true);
+      try {
+        await downloadPhotos(title);
+      } finally {
+        setDownloading(false);
+      }
+    });
+
   const startOver = () =>
     run("new", "scene", async () => {
       await send(newScene);
@@ -119,6 +132,18 @@ export function BoardScreen({ board, title, live, send }: Props) {
           <br />
           {lengthLabel(shots)}
         </p>
+        {/* Місце зайняте завжди, щоб після першого «Затвердити» назва не переносилася і картки не зсувалися. */}
+        <button
+          className="b b2 download"
+          onClick={download}
+          hidden={approvedCount === 0}
+          disabled={downloading}
+          title="Завантажити затверджені фото"
+          aria-label={`Завантажити затверджені фото: ${approvedCount}`}
+        >
+          <Icon name="download" size={18} width={1.6} />
+          <span>Завантажити фото: {approvedCount}</span>
+        </button>
         <button className="b b3" onClick={() => setAsking(true)}>
           Нова сцена
         </button>

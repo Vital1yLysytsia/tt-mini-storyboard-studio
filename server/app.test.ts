@@ -1,10 +1,11 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { crc32 } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, routes } from "../shared/api.ts";
+import { ApiError, imageRoute, routes } from "../shared/api.ts";
 import { Board } from "../shared/types.ts";
 import { createApp } from "./app.ts";
 import { characters } from "./characters.ts";
@@ -60,6 +61,25 @@ const split = async () => {
   return store.board.shots;
 };
 
+/** Читає архів так, як це роблять програми: від переліку файлів наприкінці. */
+function unzip(archive: Buffer): [name: string, text: string][] {
+  const end = archive.length - 22;
+  expect(archive.readUInt32LE(end)).toBe(0x06054b50);
+  let at = archive.readUInt32LE(end + 16);
+  return Array.from({ length: archive.readUInt16LE(end + 10) }, () => {
+    expect(archive.readUInt32LE(at)).toBe(0x02014b50);
+    const [crc, size, nameSize] = [archive.readUInt32LE(at + 16), archive.readUInt32LE(at + 20), archive.readUInt16LE(at + 28)];
+    const name = archive.toString("utf8", at + 46, at + 46 + nameSize);
+    const file = archive.readUInt32LE(at + 42);
+    expect(archive.readUInt32LE(file)).toBe(0x04034b50);
+    const start = file + 30 + archive.readUInt16LE(file + 26);
+    const data = archive.subarray(start, start + size);
+    expect(crc32(data)).toBe(crc);
+    at += 46 + nameSize;
+    return [name, data.toString()];
+  });
+}
+
 describe("дії Ані", () => {
   it("від сцени до затвердження і знову до порожньої дошки", async () => {
     const [shot] = await split();
@@ -86,6 +106,26 @@ describe("дії Ані", () => {
     await ok("PUT", routes.approvedAll, { approvals });
     expect(approved()).toBe(2);
     await refused(400, "PUT", routes.approvedAll, { approvals: [] });
+  });
+
+  it("віддає затверджені картинки архівом у порядку шотів", async () => {
+    await split();
+    expect(await refused(409, "GET", routes.photos)).toBe("Ще немає затверджених фото.");
+    const { shots } = await ok("POST", routes.generateAll);
+    const approvals = [2, 0].map((i) => ({ shotId: shots[i]!.id, takeId: shots[i]!.takes[0]!.id }));
+    await mkdir(path.join(folder, "images"));
+    for (const { takeId } of approvals) await generation.finish(takeId, true, imageRoute(`${takeId}.jpg`));
+    await ok("PUT", routes.approvedAll, { approvals });
+    // Поки файлів немає, пояснюємо, а не віддаємо архів без частини шотів.
+    expect(await refused(502, "GET", routes.photos)).toContain("Не вдалося дістати фото шота");
+    for (const { takeId } of approvals) await writeFile(path.join(folder, "images", `${takeId}.jpg`), `картинка ${takeId}`);
+
+    const response = await fetch(base + routes.photos);
+    expect(response.headers.get("content-type")).toBe("application/zip");
+    expect(unzip(Buffer.from(await response.arrayBuffer()))).toEqual([
+      ["Шот 01.jpg", `картинка ${approvals[1]!.takeId}`],
+      ["Шот 03.jpg", `картинка ${approvals[0]!.takeId}`],
+    ]);
   });
 
   it("відмовляє з правильним кодом", async () => {

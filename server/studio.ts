@@ -12,7 +12,7 @@ import type { Store } from "./store.ts";
 /** Дію не виконано. message показуємо Ані як є. */
 export class Refusal extends Error {
   constructor(
-    readonly kind: "notFound" | "notNow" | "ruleBroken",
+    readonly kind: "notFound" | "notNow" | "ruleBroken" | "unavailable",
     message: string,
   ) {
     super(message);

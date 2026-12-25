@@ -385,9 +385,25 @@ aside h2 {
   color: var(--ink);
 }
 
+.board-head p {
+  flex: 1;
+}
+
 .board-head .b {
   flex: none;
+}
+
+.board-head .b3 {
   margin-right: -14px;
+}
+
+.download {
+  gap: 8px;
+  color: var(--ink);
+}
+
+.download[hidden] {
+  visibility: hidden;
 }
 
 .board-head + h1 {
@@ -526,7 +542,7 @@ aside h2 {
 .grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 36px 20px;
+  gap: 20px;
 }
 
 .frame {
@@ -543,8 +559,7 @@ aside h2 {
 }
 
 .frame.new {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px #d5d8df;
+  background: #f8f8fa;
 }
 
 .frame.ring {
@@ -729,14 +744,17 @@ aside h2 {
   gap: 8px;
   height: 44px;
   margin-top: 4px;
+  padding: 0 var(--side);
 }
 
 .card-head h2 {
   font-size: 16px;
+  white-space: nowrap;
 }
 
 .card-head span {
   flex: 1;
+  white-space: nowrap;
   color: var(--muted);
 }
 
@@ -746,12 +764,22 @@ aside h2 {
 
 /* Висоту тексту задає найдовший у рядку: результати генерації її не міняють */
 .card {
+  --side: 14px;
   display: flex;
   flex-direction: column;
+  border: 1px solid #d5d8df;
+  border-radius: 16px;
+}
+
+/* Картинка впритул до рамки, тому заокруглена лише згори */
+.card .frame,
+.card .frame-open {
+  border-radius: 15px 15px 0 0;
 }
 
 .card-text {
   flex: 1;
+  padding: 0 var(--side);
   font-size: 14px;
   line-height: 20px;
 }
@@ -786,6 +814,7 @@ aside h2 {
   grid-template-rows: 44px 44px;
   gap: 4px;
   margin-top: 12px;
+  padding: 0 8px 8px;
 }
 
 .card-actions .b {
@@ -1233,7 +1262,7 @@ button svg,
 
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 28px 16px;
+    gap: 16px;
   }
 
   /* Підсумок і головна кнопка завжди під рукою внизу, а картки починаються одразу під смужкою */
@@ -1314,6 +1343,41 @@ button svg,
   }
 
   /* Завжди один рядок: інакше картки зсувалися б, коли після запуску заголовок коротшає */
+  .board-head {
+    gap: 4px;
+  }
+
+  /* Довга назва не має відсувати картки вниз */
+  .board-head p {
+    overflow: hidden;
+    min-width: 0;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .board-head p > b {
+    display: inline-block;
+    overflow: hidden;
+    max-width: 100%;
+    font-size: 16px;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+  }
+
+  .board-head .b3 {
+    padding-left: 8px;
+  }
+
+  .download {
+    width: 44px;
+    padding: 0;
+  }
+
+  .download span {
+    display: none;
+  }
+
   .board-head + h1 {
     margin: 12px 0 14px;
     font-size: min(28px, 6.6vw);
@@ -1322,7 +1386,7 @@ button svg,
 
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 12px;
+    gap: 12px;
   }
 
   /* На числа місця немає, тож це просто смужка прогресу. Натискати можна й трохи повз неї */
@@ -1347,6 +1411,19 @@ button svg,
 
   .segment > span {
     display: none;
+  }
+
+  .card {
+    --side: 10px;
+  }
+
+  .card-actions {
+    padding: 0 6px 6px;
+  }
+
+  .card-actions .b {
+    padding: 0;
+    font-size: min(15px, 4.2vw);
   }
 
   .segment.ready,

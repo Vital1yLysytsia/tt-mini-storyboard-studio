@@ -7,7 +7,7 @@ export interface Ai {
   ask(prompt: Prompt, signal: AbortSignal): Promise<string>;
 }
 
-export type AiErrorKind = "noKey" | "badKey" | "limit" | "overloaded" | "network" | "timeout" | "other";
+export type AiErrorKind = "noKey" | "badKey" | "noCredit" | "limit" | "overloaded" | "network" | "timeout" | "other";
 
 export class AiError extends Error {
   constructor(
@@ -22,6 +22,7 @@ export class AiError extends Error {
 export const aiErrorMessages: Record<AiErrorKind, string> = {
   noKey: "AI ще не підключено: немає ключа. Попроси того, хто встановлював програму, додати ключ і запустити її знову.",
   badKey: "AI не прийняв ключ. Попроси того, хто встановлював програму, перевірити ключ або створити новий.",
+  noCredit: "На рахунку AI закінчилися гроші або вичерпано ліміт витрат. Попроси того, хто встановлював програму, поповнити рахунок.",
   limit: "AI отримав забагато запитів, або на сьогодні вичерпано безкоштовний ліміт. Спробуй за кілька хвилин, а якщо не допоможе, то завтра.",
   overloaded: "AI зараз перевантажений. Твій текст збережено, спробуй ще раз за кілька хвилин.",
   network: "Немає зв'язку з AI. Перевір інтернет і спробуй ще раз.",

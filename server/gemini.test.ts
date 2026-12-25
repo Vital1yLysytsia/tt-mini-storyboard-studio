@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createGemini, geminiSchema } from "./gemini.ts";
+import { answerSchema } from "./aiRequest.ts";
+import { createGemini } from "./gemini.ts";
 
 const signal = new AbortController().signal;
 const ask = (apiKey: string | null = "test-key") => createGemini({ apiKey, model: "m" }).ask({ system: "S", user: "U" }, signal);
@@ -34,7 +35,7 @@ describe("запит до Gemini", () => {
       const children = [...Object.values(schema.properties ?? {}), ...((schema.anyOf as unknown[]) ?? []), schema.items];
       for (const child of children) if (child) visit(child as Record<string, unknown>);
     };
-    visit(geminiSchema() as Record<string, unknown>);
+    visit(answerSchema() as Record<string, unknown>);
   });
 
   it.each([

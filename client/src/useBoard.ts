@@ -4,7 +4,7 @@ import { Board } from "../../shared/types.ts";
 
 const RETRY_MS = 2000;
 
-export type Send = (request: () => Promise<Board>) => Promise<void>;
+export type Send = (request: () => Promise<Board>) => Promise<Board>;
 
 /** Жива дошка: перша подія приносить її цілком, далі приходить кожна зміна. */
 export function useBoard() {
@@ -59,6 +59,7 @@ export function useBoard() {
       const before = revision.current;
       const reply = await request();
       if (revision.current === before) show(reply);
+      return reply;
     },
     [show],
   );

@@ -10,8 +10,16 @@ export const Timeline = ({ shots, now, onOpen }: Props) => (
     {shots.map((shot) => {
       const state = stateOf(shot);
       const active = activeTake(shot);
-      const label = `Шот ${shot.n}, ${stateNames[state].toLowerCase()}`;
-      const level = state === "generating" && active?.status === "generating" ? fillLevel(active.startedAt, now) : 0;
+      // Готова картинка вже є, а поруч робиться ще один дубль: колір лишаємо, хід роботи показує лінія внизу.
+      const again = active && active.status !== state ? active : undefined;
+      const label = [
+        `Шот ${shot.n}`,
+        stateNames[state].toLowerCase(),
+        again && `новий дубль ${stateNames[again.status].toLowerCase()}`,
+      ]
+        .filter(Boolean)
+        .join(", ");
+      const level = active?.status === "generating" ? fillLevel(active.startedAt, now) : 0;
       return (
         <button
           key={shot.id}
@@ -22,6 +30,7 @@ export const Timeline = ({ shots, now, onOpen }: Props) => (
           onClick={() => onOpen(shot.id)}
         >
           <span>{shot.n}</span>
+          {again && <i className="segment-take" />}
         </button>
       );
     })}

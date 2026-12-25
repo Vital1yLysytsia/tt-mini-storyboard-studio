@@ -29,10 +29,13 @@ export function stateOf(shot: Shot): ShotState {
   return shot.takes.length ? "failed" : "new";
 }
 
-/** Який дубль показати на картці: обраний Анею, інакше апрувнутий, інакше перший готовий. */
-export function shownTake(shot: Shot, chosenId?: string): ReadyTake | undefined {
-  const ready = shot.takes.filter(isReady);
-  return ready.find((t) => t.id === chosenId) ?? ready.find((t) => t.id === shot.approvedTakeId) ?? ready[0];
+/**
+ * Який дубль показати на картці. Щойно запущений теж вважається обраним (див. BoardScreen).
+ * Без вибору: апрувнутий, інакше той, що в роботі, інакше останній готовий, інакше просто останній.
+ */
+export function shownTake(shot: Shot, chosenId?: string): Take | undefined {
+  const byId = (id?: string | null) => shot.takes.find((take) => take.id === id);
+  return byId(chosenId) ?? byId(shot.approvedTakeId) ?? activeTake(shot) ?? shot.takes.findLast(isReady) ?? shot.takes.at(-1);
 }
 
 /** Id дублів у черзі по порядку. Час може збігтися до мілісекунди, тоді вирішує порядок шотів. */

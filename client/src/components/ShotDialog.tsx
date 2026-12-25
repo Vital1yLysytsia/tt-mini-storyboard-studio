@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Character, Shot, Take } from "../../../shared/types.ts";
 import { fillLevel, isReady, isStale, takeMessage } from "../logic/board.ts";
 import type { Drafts } from "../useDrafts.ts";
@@ -111,6 +111,7 @@ type TileProps = {
 };
 
 function TakeTile({ shot, take, number, queue, now, inWork, onApprove }: TileProps) {
+  const [fresh, setFresh] = useState(false);
   const approved = take.id === shot.approvedTakeId;
   const message = !isReady(take) && takeMessage(take, queue, now, inWork);
   const level = take.status === "generating" ? fillLevel(take.startedAt, now) : 0;
@@ -131,13 +132,20 @@ function TakeTile({ shot, take, number, queue, now, inWork, onApprove }: TilePro
       </div>
       <p>Дубль {number}</p>
       {approved ? (
-        <p className="approved-mark">
+        <p className={fresh ? "approved-mark fresh" : "approved-mark"}>
           <Icon name="approved" size={18} width={2.2} />
           Апрувнуто
         </p>
       ) : (
         isReady(take) && (
-          <button className="b b1" onClick={onApprove} aria-label={`Апрув, дубль ${number}`}>
+          <button
+            className="b b1"
+            onClick={() => {
+              setFresh(true);
+              onApprove();
+            }}
+            aria-label={`Апрув, дубль ${number}`}
+          >
             Апрув
           </button>
         )

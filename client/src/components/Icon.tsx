@@ -9,14 +9,15 @@ const paths = {
   new: "M8 3.5v9M3.5 8h9",
   back: "M10 3L5 8l5 5",
   forward: "M6 3l5 5-5 5",
+  down: "M3 6l5 5 5-5",
   edit: "M2.7 13.3l.6-3 7.5-7.6a1.3 1.3 0 0 1 1.9 0l.6.6a1.3 1.3 0 0 1 0 1.9l-7.6 7.5z",
-} satisfies Record<ShotState | "back" | "forward" | "edit", string>;
+} satisfies Record<ShotState | "back" | "forward" | "down" | "edit", string>;
 
 type Props = { name: keyof typeof paths; size?: number; width?: number };
 
 export const Icon = ({ name, size = 16, width = 2 }: Props) => (
   <svg
-    className={name === "generating" ? "spin" : undefined}
+    className={name === "generating" ? "spin" : `icon-${name}`}
     width={size}
     height={size}
     viewBox="0 0 16 16"
@@ -27,6 +28,6 @@ export const Icon = ({ name, size = 16, width = 2 }: Props) => (
     strokeLinejoin="round"
     aria-hidden="true"
   >
-    <path d={paths[name]} />
+    <path d={paths[name]} pathLength={1} />
   </svg>
 );

@@ -10,6 +10,7 @@
   --error: #b53c07;
   --error-text: #a33606;
   --error-soft: #fff1e8;
+  --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
   color-scheme: light;
 }
 
@@ -130,6 +131,12 @@ textarea[aria-invalid="true"] {
   line-height: 1.2;
   font-weight: 500;
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    color 0.15s,
+    opacity 0.15s,
+    scale 0.3s var(--spring);
 }
 
 .b1 {
@@ -385,6 +392,7 @@ aside h2 {
 }
 
 .segment {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   height: 44px;
@@ -396,6 +404,13 @@ aside h2 {
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color 0.25s,
+    box-shadow 0.25s,
+    color 0.25s,
+    background-size 1s linear,
+    translate 0.25s var(--spring),
+    scale 0.3s var(--spring);
 }
 
 .segment.approved {
@@ -412,7 +427,23 @@ aside h2 {
 .segment.generating {
   background: linear-gradient(var(--accent-soft), var(--accent-soft)) left / var(--level) 100% no-repeat var(--quiet);
   color: var(--ink);
+}
+
+/* Новий дубль у роботі, коли готова картинка вже є. Порожня лінія – ще чекає в черзі */
+.segment-take {
+  position: absolute;
+  right: 16%;
+  bottom: 6px;
+  left: 16%;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) left / var(--level) 100% no-repeat #a9c1ff;
   transition: background-size 1s linear;
+}
+
+.segment.approved .segment-take {
+  background-color: #6f97ff;
+  background-image: linear-gradient(#fff, #fff);
 }
 
 .segment.failed {
@@ -466,11 +497,13 @@ aside h2 {
   overflow: hidden;
   border-radius: 14px;
   background: var(--quiet);
+  transition:
+    box-shadow 0.25s,
+    background-size 1s linear;
 }
 
 .frame.generating {
   background: linear-gradient(var(--accent-soft), var(--accent-soft)) bottom / 100% var(--level) no-repeat var(--quiet);
-  transition: background-size 1s linear;
 }
 
 .frame.failed {
@@ -506,7 +539,9 @@ aside h2 {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: opacity 0.25s;
+  transition:
+    opacity 0.25s,
+    scale 0.5s ease-out;
 }
 
 .picture.loading {
@@ -604,6 +639,10 @@ aside h2 {
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    scale 0.3s var(--spring);
 }
 
 .takes button:disabled {
@@ -808,13 +847,34 @@ aside h2 {
   gap: 8px;
 }
 
-.line-label select {
+/* Стрілку малюємо самі: рідна в кожному браузері своя і тулиться до краю */
+.select {
+  position: relative;
+  display: inline-flex;
+}
+
+.select select {
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 38px 0 14px;
   border: 1.5px solid var(--line);
   border-radius: 12px;
+  appearance: none;
   background: #fff;
   font-size: 15px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.select select:hover {
+  border-color: var(--ink);
+}
+
+.select svg {
+  position: absolute;
+  top: calc(50% - 7px);
+  right: 14px;
+  color: var(--muted);
+  pointer-events: none;
 }
 
 .duration {
@@ -823,10 +883,14 @@ aside h2 {
   gap: 8px;
 }
 
-.duration span {
+.duration > span {
   flex: 1;
   font-size: 15px;
   font-weight: 500;
+}
+
+.duration output span {
+  display: block;
 }
 
 .duration output {
@@ -923,6 +987,110 @@ aside h2 {
 .pulse {
   background: #edeef1;
   animation: pulse 1.4s ease-in-out infinite alternate;
+}
+
+button svg,
+.select svg {
+  transition:
+    translate 0.25s var(--spring),
+    rotate 0.25s var(--spring);
+}
+
+/* Відгук на дотик: коротко, лише там, де вона щось робить */
+@media (prefers-reduced-motion: no-preference) {
+  .b:active,
+  .segment:active,
+  .takes button:not(:disabled):active {
+    scale: 0.95;
+    transition-duration: 0.08s;
+  }
+
+  .wide:active {
+    scale: 0.98;
+  }
+
+  .select select:open ~ svg {
+    rotate: 180deg;
+  }
+
+  .overlay {
+    animation: appear 0.15s ease-out;
+  }
+
+  .sheet {
+    animation: rise 0.25s ease-out;
+  }
+
+  .badge.approved.fresh {
+    animation: pop 0.4s var(--spring);
+  }
+
+  .fresh .icon-approved path {
+    stroke-dasharray: 1;
+    animation: draw 0.35s 0.1s ease-out backwards;
+  }
+
+  .roll-up {
+    animation: roll 0.2s ease-out;
+  }
+
+  .roll-down {
+    --from: -8px;
+    animation: roll 0.2s ease-out;
+  }
+}
+
+/* Наведення є лише в миші: на телефоні воно б залипало після дотику */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .segment:hover {
+    translate: 0 -2px;
+  }
+
+  .frame-open:hover .picture {
+    scale: 1.03;
+  }
+
+  button:hover .icon-back {
+    translate: -2px 0;
+  }
+
+  button:hover .icon-forward {
+    translate: 2px 0;
+  }
+
+  button:hover .icon-edit {
+    rotate: -10deg;
+  }
+
+  .select:hover svg {
+    translate: 0 2px;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
+@keyframes pop {
+  from {
+    scale: 0.8;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes roll {
+  from {
+    opacity: 0;
+    translate: 0 var(--from, 8px);
+  }
 }
 
 @keyframes spin {

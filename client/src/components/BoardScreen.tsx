@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Board } from "../../../shared/types.ts";
 import { approveTake, generateAll, generateTake, newScene } from "../api.ts";
-import { lengthLabel, queueOrder, shownTake, stateOf, summarize, withApprovals } from "../logic/board.ts";
+import { activeTake, lengthLabel, queueOrder, shownTake, stateOf, summarize, withApprovals } from "../logic/board.ts";
 import { useActions } from "../useActions.ts";
 import type { Send } from "../useBoard.ts";
 import { useDrafts } from "../useDrafts.ts";
@@ -51,8 +51,12 @@ export function BoardScreen({ board, title, live, send }: Props) {
   // Спершу зберігаємо правки. Якщо вони не збереглися, показуємо їх, а не генеруємо за старим описом.
   const generate = (shotId: string) =>
     run(shotId, "generate", async () => {
-      if (await drafts.flush(shotId)) await send(() => generateTake(shotId));
-      else setOpenId(shotId);
+      if (!(await drafts.flush(shotId))) return setOpenId(shotId);
+      const reply = await send(() => generateTake(shotId));
+      // Картка одразу показує новий дубль. До старих можна повернутися перемикачем.
+      const shot = reply.shots.find((s) => s.id === shotId);
+      const started = shot && activeTake(shot);
+      if (started) choose(shotId, started.id);
     });
 
   const generateRest = () =>

@@ -69,10 +69,19 @@ describe("стан шота", () => {
 });
 
 describe("який дубль видно на картці", () => {
-  it("перший готовий, і новий дубль його не змінює", () => {
-    const [bad, first, second] = [take("failed"), take("ready"), take("ready")];
-    expect(shownTake(shot(1, [bad, first]))).toBe(first);
-    expect(shownTake(shot(1, [bad, first, second]))).toBe(first);
+  it("новий дубль у роботі, а потім він же готовий", () => {
+    const [first, second] = [take("ready"), take("generating")];
+    expect(shownTake(shot(1, [first, second]))).toBe(second);
+    const done: Take = { ...take("ready"), id: second.id };
+    expect(shownTake(shot(1, [first, done]))).toBe(done);
+  });
+
+  it("обраний у будь-якому стані: до старого можна повернутися, а невдачу видно", () => {
+    const [first, second] = [take("ready"), take("generating")];
+    expect(shownTake(shot(1, [first, second]), first.id)).toBe(first);
+    const failed: Take = { ...take("failed"), id: second.id };
+    expect(shownTake(shot(1, [first, failed]), second.id)).toBe(failed);
+    expect(shownTake(shot(1, [first, failed]))).toBe(first);
   });
 
   it("апрувнутий, якщо вона не обрала інший", () => {
@@ -81,8 +90,8 @@ describe("який дубль видно на картці", () => {
     expect(shownTake(shot(1, [first, second], second), first.id)).toBe(first);
   });
 
-  it("нічого, поки готових немає", () => {
-    expect(shownTake(shot(1, [take("generating")]))).toBeUndefined();
+  it("нічого, поки дублів немає", () => {
+    expect(shownTake(shot(1, []))).toBeUndefined();
   });
 });
 

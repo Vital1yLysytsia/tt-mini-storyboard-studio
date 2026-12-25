@@ -5,6 +5,7 @@ import { activeTake } from "../logic/board.ts";
 import { checkEdits, lineHint, type Draft } from "../logic/edits.ts";
 import { formatNumber } from "../logic/words.ts";
 import type { Drafts } from "../useDrafts.ts";
+import { Icon } from "./Icon.tsx";
 
 type Props = { shot: Shot; characters: Character[]; live: boolean; drafts: Drafts; error?: string; onGenerate: () => void };
 
@@ -13,6 +14,9 @@ export function ShotForm({ shot, characters, live, drafts, error, onGenerate }: 
   const [typed, setTyped] = useState<Draft>(() => drafts.drafts[shot.id] ?? {});
   // Хто говорить, відомо з опису. Якщо репліки не було, даємо обрати.
   const [knownSpeaker] = useState(shot.line?.speaker ?? typed.line?.speaker);
+
+  // Куди котиться цифра тривалості. До першого натискання вона стоїть.
+  const [roll, setRoll] = useState<"up" | "down">();
 
   const nameOf = (id: string) => characters.find((c) => c.id === id)?.name ?? id;
   const action = typed.action ?? shot.action;
@@ -51,17 +55,20 @@ export function ShotForm({ shot, characters, live, drafts, error, onGenerate }: 
           <div className="line-label">
             <label htmlFor="line">Що каже{knownSpeaker && ` ${nameOf(knownSpeaker)}`}</label>
             {!knownSpeaker && (
-              <select
-                aria-label="Хто каже"
-                value={speaker}
-                onChange={(e) => change({ line: { speaker: e.target.value, text: line?.text ?? "" } })}
-              >
-                {characters.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              <span className="select">
+                <select
+                  aria-label="Хто каже"
+                  value={speaker}
+                  onChange={(e) => change({ line: { speaker: e.target.value, text: line?.text ?? "" } })}
+                >
+                  {characters.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="down" size={14} />
+              </span>
             )}
           </div>
           <textarea
@@ -83,16 +90,26 @@ export function ShotForm({ shot, characters, live, drafts, error, onGenerate }: 
           className="b b2 square"
           disabled={duration <= MIN_DURATION}
           aria-label="На секунду менше"
-          onClick={() => change({ duration: Math.max(MIN_DURATION, duration - 1) })}
+          onClick={() => {
+            setRoll("down");
+            change({ duration: Math.max(MIN_DURATION, duration - 1) });
+          }}
         >
           −
         </button>
-        <output>{formatNumber(duration)} с</output>
+        <output>
+          <span key={duration} className={roll && `roll-${roll}`}>
+            {formatNumber(duration)} с
+          </span>
+        </output>
         <button
           className="b b2 square"
           disabled={duration >= MAX_DURATION}
           aria-label="На секунду більше"
-          onClick={() => change({ duration: Math.min(MAX_DURATION, duration + 1) })}
+          onClick={() => {
+            setRoll("up");
+            change({ duration: Math.min(MAX_DURATION, duration + 1) });
+          }}
         >
           +
         </button>
